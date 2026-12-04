@@ -37,7 +37,7 @@ public sealed class ApiClient(IHttpClientFactory factory, AuthSession session)
         }
         catch (HttpRequestException)
         {
-            throw new ApiException(0, "Impossible de joindre le serveur. Réessayez dans un instant.");
+            throw new ApiException(0, "Impossible de vous connecter. Réessayez dans un instant.");
         }
 
         using (response)

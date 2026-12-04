@@ -5,38 +5,50 @@
 <PageTitle>Utilisateurs · e-Campus</PageTitle>
 
 <RoleGuard Roles="Admin,Responsable">
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <h1 class="h3 mb-0 me-auto">Utilisateurs</h1>
+
+    @* ---------- En-tête ---------- *@
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+        <div class="me-auto">
+            <h1 class="h3 mb-0">Utilisateurs</h1>
+            <p class="text-muted small mb-0">Gérez les comptes étudiants, enseignants, parents et responsables.</p>
+        </div>
         <button class="btn btn-primary" @onclick="OpenCreate">+ Nouvel utilisateur</button>
     </div>
 
+    @* ---------- Notification ---------- *@
     @if (notice is not null)
     {
-        <div class="alert @(noticeWarning ? "alert-warning" : "alert-success") alert-dismissible" role="status">
+        <div class="alert @(noticeWarning ? "alert-warning" : "alert-success") alert-dismissible fade show shadow-sm" role="status">
             @notice
             <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => notice = null"></button>
         </div>
     }
 
-    <div class="row g-2 mb-3">
-        <div class="col-md-6">
-            <input class="form-control" placeholder="Rechercher par nom ou email…" @bind="search"
-                   @bind:event="oninput" />
-        </div>
-        <div class="col-md-3">
-            <select class="form-select" @bind="roleFilter">
-                <option value="">Tous les rôles</option>
-                @foreach (var r in Roles.All)
-                {
-                    <option value="@r">@Roles.Label(r)</option>
-                }
-            </select>
-        </div>
-        <div class="col-md-3 text-md-end text-muted small align-self-center">
-            @FilteredUsers().Count / @users.Count utilisateur(s)
+    @* ---------- Filtres ---------- *@
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-6">
+                    <input class="form-control" placeholder="Rechercher par nom ou email…" @bind="search"
+                           @bind:event="oninput" />
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" @bind="roleFilter">
+                        <option value="">Tous les rôles</option>
+                        @foreach (var r in Roles.All)
+                        {
+                            <option value="@r">@Roles.Label(r)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3 text-md-end text-muted small">
+                    @FilteredUsers().Count / @users.Count utilisateur(s)
+                </div>
+            </div>
         </div>
     </div>
 
+    @* ---------- Contenu ---------- *@
     @if (loadError is not null)
     {
         <div class="alert alert-danger d-flex align-items-center" role="alert">
@@ -46,103 +58,122 @@
     }
     else if (loading)
     {
-        <p class="text-muted">Chargement…</p>
+        <div class="text-center text-muted py-5">
+            <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+            Chargement…
+        </div>
     }
     else
     {
         var rows = FilteredUsers();
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
-                <thead class="table-light">
-                    <tr><th>Nom</th>
-                        <th>Email</th>
-                        <th>Rôle</th>
-                        <th>Statut</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var u in rows)
-                    {
-                        var isSelf = u.Id == Session.User?.Id;
-                        <tr @key="u.Id">
-                            <td>
-                                @u.FullName
-                                @if (!string.IsNullOrEmpty(u.Matricule))
-                                {
-                                    <div class="text-muted small">@u.Matricule</div>
-                                }
-                            </td>
-                            <td>@u.Email</td>
-                            <td><span class="badge text-bg-secondary">@Roles.Label(u.Role)</span></td>
-                            <td>
-                                @if (!u.IsActive)
-                                {
-                                    <span class="badge text-bg-danger">Désactivé</span>
-                                }
-                                else if (u.MustChangePassword)
-                                {
-
-                                    <span class="badge text-bg-warning">Jamais connecté</span>
-                                }
-                                else
-                                {
-
-                                    <span class="badge text-bg-success">Actif</span>
-                                }
-                            </td>
-                            <td class="text-end text-nowrap">
-                                @if (CanManage(u.Role))
-                                {
-                                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => OpenEdit(u)">Modifier</button>
-                                    @if (!isSelf)
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Utilisateur</th>
+                            <th>Rôle</th>
+                            <th>Statut</th>
+                            <th class="text-end pe-3">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in rows)
+                        {
+                            var isSelf = u.Id == Session.User?.Id;
+                            <tr @key="u.Id">
+                                <td class="ps-3">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="rounded-circle bg-primary-subtle text-primary fw-semibold d-flex align-items-center justify-content-center shrink-0"
+                                             style="width: 40px; height: 40px;">
+                                            @Initials(u.FullName)
+                                        </div>
+                                        <div>
+                                            <div class="fw-semibold">
+                                                @u.FullName
+                                                @if (isSelf)
+                                                {
+                                                    <span class="badge text-bg-light border ms-1">Vous</span>
+                                                }
+                                            </div>
+                                            <div class="text-muted small">@u.Email</div>
+                                            @if (!string.IsNullOrEmpty(u.Matricule))
+                                            {
+                                                <div class="text-muted small">Matricule : @u.Matricule</div>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge @RoleBadge(u.Role)">@Roles.Label(u.Role)</span>
+                                </td>
+                                <td>
+                                    @if (!u.IsActive)
                                     {
-                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => ToggleActiveAsync(u)">
-                                            @(u.IsActive ? "Désactiver" : "Réactiver")
-                                        </button>
+                                        <span class="badge rounded-pill text-bg-danger">Désactivé</span>
                                     }
-                                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => toReset = u">Mot de
-                                        passe</button>
+                                    else if (u.MustChangePassword)
+                                    {
+                                        <span class="badge rounded-pill text-bg-warning">Jamais connecté</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill text-bg-success">Actif</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap pe-3">
+                                    @if (CanManage(u.Role))
+                                    {
+                                        <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEdit(u)">Modifier</button>
+                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => toReset = u">Mot de passe</button>
                                         @if (!isSelf)
                                         {
+                                            <button class="btn btn-sm @(u.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                                    @onclick="() => ToggleActiveAsync(u)">
+                                                @(u.IsActive ? "Désactiver" : "Réactiver")
+                                            </button>
                                             <button class="btn btn-sm btn-outline-danger" @onclick="() => toDelete = u">Supprimer</button>
                                         }
                                     }
-                                else
+                                    else
                                     {
                                         <span class="text-muted small">Réservé à l'administrateur</span>
                                     }
                                 </td>
                             </tr>
                         }
+
                         @if (rows.Count == 0)
                         {
-                            <tr><td colspan="5" class="text-center text-muted py-4">Aucun utilisateur.</td>
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-5">Aucun utilisateur trouvé.</td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        }
-    </RoleGuard>
-
-    @if (form is not null)
-    {
-        <UserFormModal Form="form" Parents="Parents" AllowedRoles="AllowedRoles" Busy="saving" Error="formError"
-                       OnSave="SaveAsync" OnCancel="CloseForm" />
+        </div>
     }
+</RoleGuard>
 
-    <ConfirmModal Show="@(toReset is not null)" Title="Réinitialiser le mot de passe" ConfirmText="Réinitialiser"
-                  ConfirmClass="btn-primary" Busy="busyAction" OnConfirm="ResetAsync" OnCancel="() => toReset = null">
-        Le mot de passe de <b>@toReset?.FullName</b> sera remplacé par le mot de passe par défaut, envoyé par email.
-        Il devra le changer à sa prochaine connexion.
-    </ConfirmModal>
+@if (form is not null)
+{
+    @* Attention : Error="@formError" (avec le @), sinon c'est le texte "formError" qui s'affiche *@
+    <UserFormModal Form="form" Parents="Parents" AllowedRoles="AllowedRoles" Busy="saving" Error="@formError"
+                   OnSave="SaveAsync" OnCancel="CloseForm" />
+}
 
-    <ConfirmModal Show="@(toDelete is not null)" Title="Supprimer l'utilisateur" ConfirmText="Supprimer" Busy="busyAction"
-                  OnConfirm="DeleteAsync" OnCancel="() => toDelete = null">
-        Supprimer définitivement <b>@toDelete?.FullName</b> ? Cette action est irréversible.
-        Pour conserver son historique, préférez « Désactiver ».
-    </ConfirmModal>
+<ConfirmModal Show="@(toReset is not null)" Title="Réinitialiser le mot de passe" ConfirmText="Réinitialiser"
+              ConfirmClass="btn-primary" Busy="busyAction" OnConfirm="ResetAsync" OnCancel="() => toReset = null">
+    Le mot de passe de <b>@toReset?.FullName</b> sera remplacé par le mot de passe par défaut, envoyé par email.
+    Il devra le changer à sa prochaine connexion.
+</ConfirmModal>
+
+<ConfirmModal Show="@(toDelete is not null)" Title="Supprimer l'utilisateur" ConfirmText="Supprimer" Busy="busyAction"
+              OnConfirm="DeleteAsync" OnCancel="() => toDelete = null">
+    Supprimer définitivement <b>@toDelete?.FullName</b> ? Cette action est irréversible.
+    Pour conserver son historique, préférez « Désactiver ».
+</ConfirmModal>
 
 @code {
     private List<UserResponse> users = [];
@@ -169,6 +200,28 @@
     private IReadOnlyList<UserResponse> Parents => users.Where(u => u.Role == Roles.Parent).ToList();
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    // ---------- Aides d'affichage ----------
+    private static string Initials(string fullName)
+    {
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => (parts[0][..1] + parts[^1][..1]).ToUpperInvariant()
+        };
+    }
+
+    private static string RoleBadge(string role) => role switch
+    {
+        Roles.Admin => "text-bg-dark",
+        Roles.Responsable => "text-bg-primary",
+        Roles.Enseignant => "text-bg-info",
+        Roles.Etudiant => "text-bg-secondary",
+        Roles.Parent => "text-bg-light border",
+        _ => "text-bg-secondary"
+    };
 
     private List<UserResponse> FilteredUsers()
     {
@@ -243,8 +296,10 @@
             {
                 var result = await UserApi.CreateAsync(form);
                 users = [result.User, .. users];
-                if (result.EmailSent) Notify($"« {result.User.FullName} » a été créé : ses identifiants ont été envoyés par email.");
-                else Notify($"« {result.User.FullName} » a été créé, mais l'email n'a pas pu être envoyé. Utilisez « Mot de passe » pour réessayer.", warning: true);
+                if (result.EmailSent)
+                    Notify($"« {result.User.FullName} » a été créé : ses identifiants ont été envoyés par email.");
+                else
+                    Notify($"« {result.User.FullName} » a été créé, mais l'email n'a pas pu être envoyé. Utilisez « Mot de passe » pour réessayer.", warning: true);
             }
             form = null;
         }
@@ -282,9 +337,10 @@
         try
         {
             var sent = await UserApi.ResetPasswordAsync(toReset.Id);
-            if (sent) Notify($"Mot de passe de « {toReset.FullName} » réinitialisé : email envoyé.");
-            else Notify($"Mot de passe de « {toReset.FullName} » réinitialisé, mais l'email n'a pas pu être envoyé.", warning:
-true);
+            if (sent)
+                Notify($"Mot de passe de « {toReset.FullName} » réinitialisé : email envoyé.");
+            else
+                Notify($"Mot de passe de « {toReset.FullName} » réinitialisé, mais l'email n'a pas pu être envoyé.", warning: true);
             toReset = null;
         }
         catch (ApiException e)
