@@ -1,0 +1,124 @@
+@page "/babillard/{Id:int}"
+@inject BabillardService BabillardApi
+@inject ToastService Toast
+@inject NavigationManager Nav
+
+<PageTitle>@(publication?.Titre ?? "Publication") · e-Campus</PageTitle>
+
+@if (loading)
+{
+    <div class="text-center text-muted py-5">
+        <div class="spinner-border spinner-border-sm me-2"></div>
+        Chargement…
+    </div>
+}
+else if (loadError is not null)
+{
+    <div class="alert alert-danger">@loadError</div>
+}
+else if (publication is not null)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div class="d-flex gap-2 flex-wrap">
+                    @foreach (var c in publication.Ciblages)
+                    {
+                        <span class="badge text-bg-primary">@c.Libelle</span>
+                    }
+                    <span class="badge @StatutPublication.BadgeClass(publication.Statut)">
+                        @StatutPublication.Label(publication.Statut)
+                    </span>
+                </div>
+                <small class="text-muted">@publication.DatePublication.ToString("dd/MM/yyyy HH:mm")</small>
+            </div>
+
+            <h2 class="card-title mb-3">@publication.Titre</h2>
+            <div class="card-text mb-3" style="white-space: pre-wrap;">@publication.Description</div>
+
+            @if (publication.PiecesJointes.Count > 0)
+            {
+                <h6 class="text-uppercase text-muted small fw-semibold mb-2">Pièces jointes</h6>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @foreach (var pj in publication.PiecesJointes)
+                    {
+                        <a href="@BabillardApi.UrlTelechargement(publication.Id, pj.Id)"
+                           class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2" target="_blank">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            @pj.NomFichier
+                        </a>
+                    }
+                </div>
+            }
+
+            <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                <div class="d-flex align-items-center gap-3 small text-muted">
+                    <span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="2" class="me-1" style="vertical-align: middle;">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        @publication.AuteurNom
+                    </span>
+                </div>
+                <div class="d-flex gap-2">
+                    @if (publication.EstModifiable)
+                    {
+                        <button class="btn btn-sm btn-outline-danger" @onclick="Supprimer">
+                            Supprimer
+                        </button>
+                    }
+                    <a href="/babillard" class="btn btn-sm btn-outline-secondary">← Retour</a>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private PublicationDto? publication;
+    private bool loading = true;
+    private string? loadError;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        loadError = null;
+        try
+        {
+            publication = await BabillardApi.GetAsync(Id);
+        }
+        catch (ApiException e)
+        {
+            loadError = e.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task Supprimer()
+    {
+        try
+        {
+            await BabillardApi.SupprimerAsync(Id);
+            Toast.Success("Publication supprimée.");
+            Nav.NavigateTo("/babillard");
+        }
+        catch (ApiException e)
+        {
+            Toast.Warning(e.Message);
+        }
+    }
+}

@@ -1,0 +1,159 @@
+<div class="modal-backdrop fade show"></div>
+<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="d-flex flex-column overflow-hidden">
+                <DataAnnotationsValidator />
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Nouveau sujet</h5>
+                    <button type="button" class="btn-close" @onclick="() => OnCancel.InvokeAsync()"
+                            disabled="@Busy"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="p-titre" class="form-label">Titre <span class="text-danger">*</span></label>
+                        <InputText id="p-titre" class="form-control"
+                                   placeholder="Ex: Question sur le cours de mathématiques" @bind-Value="Form.Titre" />
+                        <ValidationMessage For="() => Form.Titre" class="text-danger small" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="p-desc" class="form-label">Description <span class="text-danger">*</span></label>
+                        <InputTextArea id="p-desc" class="form-control" rows="6"
+                                       placeholder="Décrivez votre sujet en détail…" @bind-Value="Form.Description" />
+                        <ValidationMessage For="() => Form.Description" class="text-danger small" />
+                    </div>
+
+                    @* ✅ Ciblage par classe *@
+                    <div class="mb-3">
+                        <label class="form-label">Cibler les classes <span class="text-danger">*</span></label>
+
+                        @if (Classes.Count == 0)
+                        {
+                            <div class="text-muted small">Aucune classe disponible.</div>
+                        }
+                        else
+                        {
+                            <div class="border rounded p-2 bg-light" style="max-height: 150px; overflow: auto;">
+                                @foreach (var c in Classes)
+                                {
+                                    var isSelected = Form.Ciblages.Any(x => x.CibleId == c.Id.ToString());
+                                    <div class="form-check py-1">
+                                        <input class="form-check-input" type="checkbox" id="@($"classe-{c.Id}")"
+                                               checked="@isSelected" @onchange="e => ToggleClasse(c.Id, c.Code, e)" />
+                                        <label class="form-check-label" for="@($"classe-{c.Id}")">
+                                            @c.Code — @c.Libelle
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    @* ✅ Upload de fichiers *@
+                    <div class="mb-3">
+                        <label class="form-label">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                                 fill="none" stroke="currentColor" stroke-width="2" class="me-1"
+                                 style="vertical-align: middle;">
+                                <path
+                                    d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48">
+                                </path>
+                            </svg>
+                            Pièces jointes (PDF, images, Word — max 10 Mo chacune)
+                        </label>
+
+                        <InputFile OnChange="HandleFilesSelected" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                                   class="form-control" id="p-fichiers" />
+
+                        @if (Form.Fichiers.Count > 0)
+                        {
+                            <div class="mt-2">
+                                @foreach (var f in Form.Fichiers)
+                                {
+                                    <div class="d-flex align-items-center gap-2 small text-muted py-1">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                                             fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                            <polyline points="14 2 14 8 20 8"></polyline>
+                                        </svg>
+                                        <span>@f.Name</span>
+                                        <span class="text-muted">(@FormatTaille(f.Size))</span>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div class="form-check form-switch mb-3">
+                        <InputCheckbox id="p-brouillon" class="form-check-input" @bind-Value="Form.EnBrouillon" />
+                        <label class="form-check-label" for="p-brouillon">Enregistrer en brouillon</label>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(Error))
+                    {
+                        <div class="alert alert-danger py-2">@Error</div>
+                    }
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync()"
+                            disabled="@Busy">
+                        Annuler
+                    </button>
+                    <button type="submit" class="btn btn-primary" disabled="@Busy">
+                        @if (Busy)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                            <span>Publication…</span>
+                        }
+                        else
+                        {
+                            <span>Publier</span>
+                        }
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PublicationForm Form { get; set; } = default!;
+    [Parameter] public IReadOnlyList<ClasseResponse> Classes { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private void ToggleClasse(int classeId, string libelle, ChangeEventArgs e)
+    {
+        var selected = e.Value is true;
+        var cibleId = classeId.ToString();
+
+        if (selected && !Form.Ciblages.Any(x => x.CibleId == cibleId))
+        {
+            Form.Ciblages.Add(new CiblageDto(TypeCible.Classe, cibleId, libelle));
+        }
+        else if (!selected)
+        {
+            Form.Ciblages.RemoveAll(x => x.CibleId == cibleId);
+        }
+    }
+
+    private void HandleFilesSelected(InputFileChangeEventArgs e)
+    {
+        Form.Fichiers = e.GetMultipleFiles(10).ToList();
+    }
+
+    private static string FormatTaille(long octets)
+    {
+        if (octets < 1024) return $"{octets} o";
+        if (octets < 1024 * 1024) return $"{octets / 1024} Ko";
+        return $"{octets / (1024 * 1024)} Mo";
+    }
+
+    private Task SubmitAsync() => OnSave.InvokeAsync();
+}

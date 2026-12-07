@@ -16,9 +16,6 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
 
     /// <summary>
     /// Envoie un email. Renvoie false en cas d'échec, sans planter l'appelant.
-    /// Email:BrevoApiKey renseignée : envoi par l'API Brevo (HTTPS).
-    /// Sinon SMTP : avec Email:Username = chiffrement + authentification (Brevo, Gmail),
-    /// sans Email:Username = ni l'un ni l'autre (Mailpit en développement).
     /// </summary>
     public async Task<bool> SendAsync(string toEmail, string toName, string subject, string htmlBody)
     {
@@ -62,11 +59,10 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
             message.Subject = subject;
             message.Body = new BodyBuilder { HtmlBody = htmlBody }.ToMessageBody();
 
-            using var client = new SmtpClient { Timeout = 15000 };   // échoue en 15 s au lieu de 2 min
+            using var client = new SmtpClient { Timeout = 15000 };
 
             if (string.IsNullOrWhiteSpace(username))
             {
-                // Pas d'identifiants (Mailpit) : ni chiffrement, ni authentification
                 await client.ConnectAsync(host, port, SecureSocketOptions.None);
             }
             else
@@ -77,7 +73,6 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
                     return false;
                 }
 
-                // Port 465 = SSL direct ; 587 ou 2525 = STARTTLS
                 await client.ConnectAsync(host, port,
                     port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls);
                 await client.AuthenticateAsync(username, password);
@@ -129,6 +124,78 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
             fullName,
             "Votre mot de passe a été réinitialisé par un administrateur.",
             toEmail, defaultPassword));
+
+    // ✅ NOUVEAU : Email de notification de publication 
+
+    /// <summary>
+    /// Envoie une notification de nouvelle publication à un destinataire.
+    /// </summary>
+    /// <param name="toEmail">Email du destinataire</param>
+    /// <param name="toName">Nom du destinataire</param>
+    /// <param name="titre">Titre de la publication</param>
+    /// <param name="description">Description de la publication</param>
+    /// <param name="auteurNom">Nom de l'auteur</param>
+    /// <param name="datePublication">Date de publication</param>
+    /// <param name="publicationId">Id de la publication (pour le lien de détail)</param>
+    public Task<bool> SendPublicationAsync(
+        string toEmail, string toName,
+        string titre, string description,
+        string auteurNom, DateTime datePublication,
+        int publicationId)
+    {
+        var subject = $"[e-Babillard] {titre}";
+        var html = PublicationTemplate(toName, titre, description, auteurNom, datePublication, publicationId);
+        return SendAsync(toEmail, toName, subject, html);
+    }
+
+    private string PublicationTemplate(
+        string fullName, string titre, string description,
+        string auteurNom, DateTime datePublication, int publicationId)
+    {
+        var urlPubli = $"{LoginUrl.TrimEnd('/')}/publications/{publicationId}";
+        var dateStr = datePublication.ToString("dd/MM/yyyy à HH:mm");
+
+        return $"""
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;background:#f9f9f9;padding:20px">
+          <div style="background:#2c3e50;color:white;padding:15px 20px;border-radius:8px 8px 0 0">
+            <h2 style="margin:0">📢 Nouvelle publication</h2>
+          </div>
+          <div style="background:white;padding:20px;border-radius:0 0 8px 8px;border:1px solid #eee;border-top:none">
+            <p>Bonjour <b>{WebUtility.HtmlEncode(fullName)}</b>,</p>
+
+            <div style="background:#f4f8fb;border-left:4px solid #3498db;padding:15px;margin:15px 0;border-radius:4px">
+              <h3 style="margin:0 0 10px 0;color:#2c3e50">{WebUtility.HtmlEncode(titre)}</h3>
+              <p style="margin:0;color:#555">{WebUtility.HtmlEncode(description)}</p>
+            </div>
+
+            <table style="width:100%;font-size:14px;color:#666;margin-top:15px">
+              <tr>
+                <td><b>Publié par :</b></td>
+                <td>{WebUtility.HtmlEncode(auteurNom)}</td>
+              </tr>
+              <tr>
+                <td><b>Date :</b></td>
+                <td>{dateStr}</td>
+              </tr>
+            </table>
+
+            <p style="margin-top:25px">
+              <a href="{WebUtility.HtmlEncode(urlPubli)}"
+                 style="display:inline-block;background:#3498db;color:white;padding:12px 24px;
+                        text-decoration:none;border-radius:5px;font-weight:bold">
+                Voir la publication
+              </a>
+            </p>
+
+            <p style="color:#999;font-size:12px;margin-top:25px;border-top:1px solid #eee;padding-top:15px">
+              Vous recevez cet email car vous êtes destinataire de cette publication sur
+              <b>{WebUtility.HtmlEncode(AppName)}</b>.
+              <br>Cet email est envoyé automatiquement, merci de ne pas y répondre.
+            </p>
+          </div>
+        </div>
+        """;
+    }
 
     private string Template(string fullName, string intro, string email, string password) => $"""
         <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto">

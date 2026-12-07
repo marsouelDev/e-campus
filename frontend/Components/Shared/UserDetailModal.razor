@@ -1,0 +1,187 @@
+@* Modal de détail d'un utilisateur *@
+<div class="modal-backdrop fade show"></div>
+<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+
+            <div class="modal-header">
+                <h5 class="modal-title">Détails de l'utilisateur</h5>
+                <button type="button" class="btn-close" aria-label="Fermer"
+                        @onclick="() => OnClose.InvokeAsync()"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="d-flex align-items-center gap-3 mb-4 p-3 bg-light rounded">
+                    <div class="rounded-circle bg-primary text-white fw-bold d-flex align-items-center justify-content-center"
+                         style="width: 64px; height: 64px; font-size: 1.5rem; flex-shrink: 0;">
+                        @Initials(User.FullName)
+                    </div>
+                    <div>
+                        <h4 class="mb-1">@User.FullName</h4>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge @RoleBadge(User.Role)">@Roles.Label(User.Role)</span>
+                            @if (!User.IsActive)
+                            {
+                                <span class="badge rounded-pill text-bg-danger">Désactivé</span>
+                            }
+                            else if (User.MustChangePassword)
+                            {
+                                <span class="badge rounded-pill text-bg-warning">Jamais connecté</span>
+                            }
+                            else
+                            {
+                                <span class="badge rounded-pill text-bg-success">Actif</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <h6 class="text-uppercase text-muted small fw-semibold mb-3">Informations générales</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="small text-muted">Email</div>
+                        <div class="fw-semibold">@User.Email</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-muted">Téléphone</div>
+                        <div class="fw-semibold">@(User.Phone ?? "—")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-muted">Matricule</div>
+                        <div class="fw-semibold">@(User.Matricule ?? "—")</div>
+                    </div>
+                </div>
+
+                <hr class="text-muted" />
+
+                <h6 class="text-uppercase text-muted small fw-semibold mb-3">
+                    Informations @(Roles.Label(User.Role).ToLowerInvariant())
+                </h6>
+
+                @switch (User.Role)
+                {
+                    case Roles.Etudiant:
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <div class="small text-muted">Date de naissance</div>
+                                <div class="fw-semibold">@(User.BirthDate ?? "—")</div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="small text-muted">Classe</div>
+                                <div class="fw-semibold">
+                                    @if (!string.IsNullOrEmpty(User.ClasseLibelle))
+                                    {
+                                        <span class="badge text-bg-light border">@User.ClasseLibelle</span>
+                                    }
+                                    else
+                                    {
+                                        <span>—</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="small text-muted mb-2">Parents / tuteurs</div>
+                            @if (Parents.Count == 0)
+                            {
+                                <div class="text-muted small">Aucun parent enregistré.</div>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-wrap gap-2">
+                                    @foreach (var p in Parents)
+                                    {
+                                        <div class="border rounded p-2 bg-light" style="min-width: 200px;">
+                                            <div class="fw-semibold small">@p.FullName</div>
+                                            <div class="text-muted small">@p.Email</div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        break;
+
+                    case Roles.Enseignant:
+                        <div class="mb-3">
+                            <div class="small text-muted">Spécialité</div>
+                            <div class="fw-semibold">@(User.Speciality ?? "—")</div>
+                        </div>
+                        break;
+
+                    case Roles.Responsable:
+                        <div class="mb-3">
+                            <div class="small text-muted">Département</div>
+                            <div class="fw-semibold">@(User.Department ?? "—")</div>
+                        </div>
+                        break;
+
+                    case Roles.Parent:
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <div class="small text-muted">Profession</div>
+                                <div class="fw-semibold">@(User.Profession ?? "—")</div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="small text-muted">Adresse</div>
+                                <div class="fw-semibold">@(User.Address ?? "—")</div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="small text-muted mb-2">Enfants</div>
+                            @if (Children.Count == 0)
+                            {
+                                <div class="text-muted small">Aucun enfant enregistré.</div>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-wrap gap-2">
+                                    @foreach (var c in Children)
+                                    {
+                                        <div class="border rounded p-2 bg-light" style="min-width: 200px;">
+                                            <div class="fw-semibold small">@c.FullName</div>
+                                            <div class="text-muted small">@c.Email</div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        break;
+                }
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="() => OnClose.InvokeAsync()">
+                    Fermer
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public UserResponse User { get; set; } = default!;
+    [Parameter] public IReadOnlyList<UserResponse> Parents { get; set; } = [];
+    [Parameter] public IReadOnlyList<UserResponse> Children { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private static string Initials(string fullName)
+    {
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => (parts[0][..1] + parts[^1][..1]).ToUpperInvariant()
+        };
+    }
+
+    private static string RoleBadge(string role) => role switch
+    {
+        Roles.Admin => "text-bg-dark",
+        Roles.Responsable => "text-bg-primary",
+        Roles.Enseignant => "text-bg-info",
+        Roles.Etudiant => "text-bg-secondary",
+        Roles.Parent => "text-bg-light border",
+        _ => "text-bg-secondary"
+    };
+}

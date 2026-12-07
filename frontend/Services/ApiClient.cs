@@ -52,6 +52,37 @@ public sealed class ApiClient(IHttpClientFactory factory, AuthSession session)
         }
     }
 
+    public async Task<T?> SendMultipartAsync<T>(string path, HttpContent content, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path.TrimStart('/'))
+        {
+            Content = content
+        };
+
+        var jwt = session.Token;
+        if (jwt is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await factory.CreateClient("api").SendAsync(request, ct);
+        }
+        catch (HttpRequestException)
+        {
+            throw new ApiException(0, "Impossible de vous connecter. Réessayez dans un instant.");
+        }
+
+        using (response)
+        {
+            var text = await response.Content.ReadAsStringAsync(ct);
+            if (!response.IsSuccessStatusCode)
+                throw new ApiException(response.StatusCode, ErrorMessage(response.StatusCode, text));
+
+            return string.IsNullOrWhiteSpace(text) ? default : JsonSerializer.Deserialize<T>(text, Json);
+        }
+    }
+
     // { "message": "..." } (vos contrôleurs), ou erreurs de validation ASP.NET
     private static string ErrorMessage(HttpStatusCode status, string body)
     {

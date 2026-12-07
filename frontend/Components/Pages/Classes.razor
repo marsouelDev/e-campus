@@ -1,0 +1,285 @@
+@page "/classes"
+@inject ClassService ClassApi
+@inject ToastService Toast
+@inject AuthSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Classes · e-Campus</PageTitle>
+
+<RoleGuard Roles="Admin,Responsable">
+
+    @* ---------- En-tête ---------- *@
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+        <div class="me-auto">
+            <h1 class="h3 mb-0">Classes</h1>
+            <p class="text-muted small mb-0">Gérez les classes de l'établissement.</p>
+        </div>
+        <button class="btn btn-primary" @onclick="OpenCreate">
+            <Icon Name="plus" Size="18" /> Nouvelle classe
+        </button>
+    </div>
+
+    @* ---------- Filtres ---------- *@
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-6">
+                    <input class="form-control" placeholder="Rechercher par code ou libellé…" @bind="search"
+                           @bind:event="oninput" />
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" @bind="statusFilter">
+                        <option value="">Toutes</option>
+                        <option value="active">Actives uniquement</option>
+                        <option value="inactive">Inactives uniquement</option>
+                    </select>
+                </div>
+                <div class="col-md-3 text-md-end text-muted small">
+                    @FilteredClasses().Count / @classes.Count classe(s)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ---------- Contenu ---------- *@
+    @if (loadError is not null)
+    {
+        <div class="alert alert-danger d-flex align-items-center" role="alert">
+            <span class="me-auto">@loadError</span>
+            <button class="btn btn-sm btn-outline-danger" @onclick="LoadAsync">Réessayer</button>
+        </div>
+    }
+    else if (loading)
+    {
+        <div class="text-center text-muted py-5">
+            <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+            Chargement…
+        </div>
+    }
+    else
+    {
+        var rows = FilteredClasses();
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Code</th>
+                            <th>Libellé</th>
+                            <th>Niveau</th>
+                            <th>Filière</th>
+                            <th class="text-center">Étudiants</th>
+                            <th>Statut</th>
+                            <th class="text-end pe-3">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in rows)
+                        {
+                            <tr @key="c.Id">
+                                <td class="ps-3">
+                                    <span class="fw-semibold text-primary">@c.Code</span>
+                                </td>
+                                <td>@c.Libelle</td>
+                                <td>@(c.Niveau ?? "—")</td>
+                                <td>@(c.Filiere ?? "—")</td>
+                                <td class="text-center">
+                                    <span class="badge rounded-pill text-bg-light border">@c.NbEtudiants</span>
+                                </td>
+                                <td>
+                                    @if (c.IsActive)
+                                    {
+                                        <span class="badge rounded-pill text-bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill text-bg-danger">Inactive</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap pe-3">
+                                    <button class="btn btn-sm btn-outline-primary"
+                                            @onclick="() => OpenEdit(c)">Modifier</button>
+                                    <button class="btn btn-sm @(c.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                            @onclick="() => ToggleActiveAsync(c)">
+                                        @(c.IsActive ? "Désactiver" : "Réactiver")
+                                    </button>
+                                    @if (c.NbEtudiants == 0)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => toDelete = c">Supprimer</button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small" title="Impossible : des étudiants sont dans cette classe">
+                                            <Icon Name="lock" Size="14" />
+                                        </span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+
+                        @if (rows.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-5">Aucune classe trouvée.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</RoleGuard>
+
+@if (form is not null)
+{
+    <ClassFormModal Form="form" Busy="saving" Error="@formError" OnSave="SaveAsync" OnCancel="CloseForm" />
+}
+
+<ConfirmModal Show="@(toDelete is not null)" Title="Supprimer la classe" ConfirmText="Supprimer" Busy="busyAction"
+              OnConfirm="DeleteAsync" OnCancel="() => toDelete = null">
+    Supprimer définitivement la classe <b>@toDelete?.Code</b> (@toDelete?.Libelle) ?
+    Cette action est irréversible.
+</ConfirmModal>
+
+@code {
+    private List<ClasseResponse> classes = [];
+    private string search = "";
+    private string statusFilter = "";
+    private bool loading = true;
+    private string? loadError;
+
+    private ClassForm? form;
+    private bool saving;
+    private string? formError;
+
+    private ClasseResponse? toDelete;
+    private bool busyAction;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private List<ClasseResponse> FilteredClasses()
+    {
+        var q = search.Trim();
+        return classes
+            .Where(c => statusFilter switch
+            {
+                "active" => c.IsActive,
+                "inactive" => !c.IsActive,
+                _ => true
+            })
+            .Where(c => q == ""
+                || c.Code.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || c.Libelle.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (c.Filiere?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))
+            .ToList();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        loadError = null;
+        try
+        {
+            classes = await ClassApi.GetAllAsync(actives: false);
+        }
+        catch (ApiException e)
+        {
+            Fail(e, message => loadError = message);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void Fail(ApiException e, Action<string> show)
+    {
+        if (e.Status == HttpStatusCode.Unauthorized)
+            Nav.NavigateTo("login", replace: true);
+        else
+            show(e.Message);
+    }
+
+    private void OpenCreate()
+    {
+        formError = null;
+        form = new ClassForm();
+    }
+
+    private void OpenEdit(ClasseResponse c)
+    {
+        formError = null;
+        form = ClassForm.From(c);
+    }
+
+    private void CloseForm() => form = null;
+
+    private async Task SaveAsync()
+    {
+        if (form is null) return;
+        saving = true;
+        formError = null;
+        try
+        {
+            if (form.IsEdit)
+            {
+                await ClassApi.UpdateAsync(form.Id!.Value, form);
+                Toast.Success($"La classe « {form.Code} » a été modifiée.");
+            }
+            else
+            {
+                await ClassApi.CreateAsync(form);
+                Toast.Success($"La classe « {form.Code} » a été créée.");
+            }
+            form = null;
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, message => formError = message);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task ToggleActiveAsync(ClasseResponse c)
+    {
+        var edit = ClassForm.From(c);
+        edit.IsActive = !c.IsActive;
+        try
+        {
+            await ClassApi.UpdateAsync(c.Id, edit);
+            Toast.Success($"La classe « {c.Code} » est maintenant {(edit.IsActive ? "active" : "inactive")}.");
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Toast.Warning(e.Message);
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (toDelete is null) return;
+        busyAction = true;
+        try
+        {
+            await ClassApi.DeleteAsync(toDelete.Id);
+            Toast.Success($"La classe « {toDelete.Code} » a été supprimée.");
+            toDelete = null;
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Toast.Warning(e.Message);
+            toDelete = null;
+        }
+        finally
+        {
+            busyAction = false;
+        }
+    }
+}

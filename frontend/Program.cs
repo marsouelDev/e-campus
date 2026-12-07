@@ -8,21 +8,24 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-//  Appels vers l'API .NET 
+// Appels vers l'API .NET
 var apiBase = builder.Configuration["Api:BaseUrl"]
     ?? throw new InvalidOperationException("Api:BaseUrl est manquante (appsettings, .env ou variable d'environnement).");
 builder.Services.AddHttpClient("api", c => c.BaseAddress = new Uri(apiBase.TrimEnd('/') + "/"));
 
-//  Session et authentification 
+// Session et authentification
 builder.Services.AddScoped<AuthSession>();
 builder.Services.AddScoped<ApiClient>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<ClassService>();  
+builder.Services.AddScoped<ToastService>(); 
+builder.Services.AddScoped<BabillardService>();
 builder.Services.AddScoped<AuthenticationStateProvider, SessionAuthStateProvider>();
 builder.Services.AddAuthorizationCore();
 builder.Services.AddCascadingAuthenticationState();
 
-// Clés de chiffrement de la session 
+// Clés de chiffrement de la session
 var keysPath = builder.Configuration["DataProtection:KeysPath"];
 if (!string.IsNullOrWhiteSpace(keysPath))
 {

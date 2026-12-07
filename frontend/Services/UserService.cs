@@ -18,7 +18,7 @@ public sealed class UserService(ApiClient api)
             role = form.Role,
             phone = Clean(form.Phone),
             birthDate = Date(form),
-            className = Clean(form.ClassName),
+            classeId = form.Role == Roles.Etudiant ? form.ClasseId : null,  // ✅ classeId (int)
             speciality = Clean(form.Speciality),
             department = Clean(form.Department),
             profession = Clean(form.Profession),
@@ -37,12 +37,12 @@ public sealed class UserService(ApiClient api)
             phone = Clean(form.Phone),
             isActive = form.IsActive,
             birthDate = Date(form),
-            className = Clean(form.ClassName),
+            classeId = form.Role == Roles.Etudiant ? form.ClasseId : null,  // ✅ classeId (int)
             speciality = Clean(form.Speciality),
             department = Clean(form.Department),
             profession = Clean(form.Profession),
             address = Clean(form.Address),
-            parentIds = form.Role == Roles.Etudiant ? form.ParentIds : null,   // null = ne pas toucher aux parents
+            parentIds = form.Role == Roles.Etudiant ? form.ParentIds : null,
         });
 
     public Task DeleteAsync(int id) => api.SendAsync<object>(HttpMethod.Delete, $"users/delete/{id}");

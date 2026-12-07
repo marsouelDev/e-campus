@@ -1,0 +1,90 @@
+@* Modal de création/modification d'une classe *@
+<div class="modal-backdrop fade show"></div>
+<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="d-flex flex-column overflow-hidden">
+                <DataAnnotationsValidator />
+
+                <div class="modal-header">
+                    <h5 class="modal-title">@(Form.IsEdit ? "Modifier la classe" : "Nouvelle classe")</h5>
+                    <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => OnCancel.InvokeAsync()"
+                            disabled="@Busy">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="c-code" class="form-label">Code <span class="text-danger">*</span></label>
+                        <InputText id="c-code" class="form-control" placeholder="Ex: L2-INFO" autocomplete="off"
+                                   @bind-Value="Form.Code" />
+                        <ValidationMessage For="() => Form.Code" class="text-danger small" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="c-libelle" class="form-label">Libellé <span class="text-danger">*</span></label>
+                        <InputText id="c-libelle" class="form-control" placeholder="Ex: Licence 2 Informatique"
+                                   autocomplete="off" @bind-Value="Form.Libelle" />
+                        <ValidationMessage For="() => Form.Libelle" class="text-danger small" />
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="c-niveau" class="form-label">Niveau</label>
+                            <InputText id="c-niveau" class="form-control" placeholder="Ex: Licence 2"
+                                       @bind-Value="Form.Niveau" />
+                            <ValidationMessage For="() => Form.Niveau" class="text-danger small" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="c-filiere" class="form-label">Filière</label>
+                            <InputText id="c-filiere" class="form-control" placeholder="Ex: Informatique"
+                                       @bind-Value="Form.Filiere" />
+                            <ValidationMessage For="() => Form.Filiere" class="text-danger small" />
+                        </div>
+                    </div>
+
+                    @if (Form.IsEdit)
+                    {
+                        <div class="form-check form-switch">
+                            <InputCheckbox id="c-active" class="form-check-input" @bind-Value="Form.IsActive" />
+                            <label class="form-check-label" for="c-active">Classe active</label>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(Error))
+                    {
+                        <div class="alert alert-danger py-2 mt-3 mb-0" role="alert">@Error</div>
+                    }
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync()"
+                            disabled="@Busy">
+                        Annuler
+                    </button>
+                    <button type="submit" class="btn btn-primary" disabled="@Busy">
+                        @if (Busy)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            <span>Enregistrement…</span>
+                        }
+                        else
+                        {
+                            @(Form.IsEdit ? "Enregistrer" : "Créer")
+                        }
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ClassForm Form { get; set; } = default!;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private Task SubmitAsync() => OnSave.InvokeAsync();
+}

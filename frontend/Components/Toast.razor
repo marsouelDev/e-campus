@@ -1,0 +1,59 @@
+@* Notifications toast : apparaissent à gauche, disparaissent après 10s *@
+<div class="toast-container position-fixed top-0 inset-s-0 p-3" style="z-index: 1080">
+    @foreach (var toast in toasts)
+    {
+        <div class="toast show @(toast.Warning ? "border-warning" : "border-success") mb-2" role="alert"
+             aria-live="assertive" aria-atomic="true"
+             style="min-width: 300px; max-width: 400px; border-left: 4px solid @(toast.Warning ? "#ffc107" : "#198754")">
+            <div class="toast-header border-0 bg-light">
+                <span class="me-2" style="font-size: 1.2rem">@(toast.Warning ? "⚠️" : "✅")</span>
+                <strong class="me-auto small">@(toast.Warning ? "Attention" : "Succès")</strong>
+                <button type="button" class="btn-close" @onclick="() => Remove(toast)" aria-label="Fermer"></button>
+            </div>
+            <div class="toast-body small">
+                @toast.Message
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<ToastItem> toasts = [];
+
+    public void Show(string message, bool warning = false)
+    {
+        var toast = new ToastItem(message, warning);
+        toasts.Add(toast);
+        StateHasChanged();
+
+        // Disparition automatique après 10 secondes
+        _ = Task.Delay(10000).ContinueWith(_ =>
+        {
+            InvokeAsync(() =>
+            {
+                Remove(toast);
+            });
+        });
+    }
+
+    private void Remove(ToastItem toast)
+    {
+        if (toasts.Contains(toast))
+        {
+            toasts.Remove(toast);
+            StateHasChanged();
+        }
+    }
+
+    private class ToastItem
+    {
+        public string Message { get; }
+        public bool Warning { get; }
+
+        public ToastItem(string message, bool warning)
+        {
+            Message = message;
+            Warning = warning;
+        }
+    }
+}

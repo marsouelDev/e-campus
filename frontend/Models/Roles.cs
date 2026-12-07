@@ -10,6 +10,8 @@ public static class Roles
 
     public static readonly string[] All = [Admin, Responsable, Enseignant, Etudiant, Parent];
 
+    public static readonly string[] AdminOnly = [Admin, Responsable];
+
     public static string Label(string role) => role switch
     {
         Admin => "Administrateur",

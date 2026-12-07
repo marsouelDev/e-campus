@@ -4,8 +4,8 @@
 @inject AuthService Auth
 @inject NavigationManager Nav
 
-<AuthorizeView>
-    <Authorized>
+<AuthorizeView Context="mainAuth">
+    <Authorized Context="authCtx">
         @if (Session.User!.MustChangePassword)
         {
             <RedirectTo Url="change-password" />
@@ -31,22 +31,31 @@
                             <Icon Name="home" /> <span class="label">Accueil</span>
                         </NavLink>
 
-                        <AuthorizeView Roles="Admin,Responsable" Context="admin" >
+                        <AuthorizeView Roles="Admin,Responsable" Context="adminCtx">
                             <NavLink class="sidebar-link" href="Users" title="Utilisateurs">
                                 <Icon Name="users" /> <span class="label">Utilisateurs</span>
                             </NavLink>
                         </AuthorizeView>
+
+                        <AuthorizeView Roles="Admin,Responsable" Context="classCtx">
+                            <NavLink class="sidebar-link" href="Classes" title="Classes">
+                                <Icon Name="graduation" /> <span class="label">Classes</span>
+                            </NavLink>
+                        </AuthorizeView>
+                        <NavLink class="sidebar-link" href="Babillard" title="Babillard">
+                            <Icon Name="message" /> <span class="label">Babillard</span>
+                        </NavLink>
                     </nav>
                 </aside>
 
                 <div class="app-main">
                     <header class="topbar">
-                        @* Mobile*@
+                        @* Mobile *@
                         <button class="icon-button d-lg-none" @onclick="ToggleSidebar" aria-label="Ouvrir le menu">
                             <Icon Name="menu" Size="22" />
                         </button>
 
-                        @* Ordinateur (icônes seules reduit ) *@
+                        @* Ordinateur (icônes seules réduit) *@
                         <button class="icon-button d-none d-lg-inline-flex" @onclick="ToggleCollapse"
                                 aria-label="@(collapsed ? "Agrandir le menu" : "Réduire le menu")"
                                 title="@(collapsed ? "Agrandir le menu" : "Réduire le menu")"
@@ -92,6 +101,9 @@
                         </div>
                     </main>
                 </div>
+
+                @* Toast notifications global *@
+                <ToastContainer />
             </div>
         }
     </Authorized>
@@ -139,7 +151,6 @@
         </div>
     </Authorizing>
 </AuthorizeView>
-
 
 @code {
     private bool sidebarOpen; // tiroir mobile

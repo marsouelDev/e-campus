@@ -1,0 +1,226 @@
+@page "/babillard"
+@inject BabillardService BabillardApi
+@inject ClassService ClassApi
+@inject ToastService Toast
+@inject AuthSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Babillard · e-Campus</PageTitle>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+    <div class="me-auto">
+        <h1 class="h3 mb-0">Babillard</h1>
+        <p class="text-muted small mb-0">Publications, annonces et partage de ressources.</p>
+    </div>
+    <button class="btn btn-primary" @onclick="OpenCreate">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" class="me-1" style="vertical-align: middle;">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        Nouveau sujet
+    </button>
+</div>
+
+@* Filtres *@
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <input class="form-control" placeholder="Rechercher…" @bind="recherche" @bind:event="oninput" />
+            </div>
+            <div class="col-md-3">
+                <select class="form-select" @bind="classeFilter">
+                    <option value="">Toutes les classes</option>
+                    @foreach (var c in classes)
+                    {
+                        <option value="@c.Id">@c.Code — @c.Libelle</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 text-md-end text-muted small">
+                @resultat.Total publication(s)
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Liste *@
+@if (loading)
+{
+    <div class="text-center text-muted py-5">
+        <div class="spinner-border spinner-border-sm me-2"></div>
+        Chargement…
+    </div>
+}
+else if (loadError is not null)
+{
+    <div class="alert alert-danger">@loadError</div>
+}
+else if (resultat.Items.Count == 0)
+{
+    <div class="text-center text-muted py-5">
+        <p class="mb-0">Aucune publication trouvée.</p>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-column gap-2">
+        @foreach (var pub in resultat.Items)
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div class="d-flex gap-2">
+                            @foreach (var cible in pub.CiblesLibelles)
+                            {
+                                <span class="badge text-bg-primary">@cible</span>
+                            }
+                        </div>
+                        <small class="text-muted">@pub.DatePublication.ToString("dd/MM/yyyy HH:mm")</small>
+                    </div>
+
+                    <h5 class="card-title mb-2">
+                        <a href="/babillard/@pub.Id" class="text-decoration-none text-dark">@pub.Titre</a>
+                    </h5>
+
+                    <p class="card-text text-muted small mb-3">@pub.Extrait</p>
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center gap-3 small text-muted">
+                            <span>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                     stroke="currentColor" stroke-width="2" class="me-1" style="vertical-align: middle;">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                                @pub.AuteurNom
+                            </span>
+                            @if (pub.NbPiecesJointes > 0)
+                            {
+                                <span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" class="me-1" style="vertical-align: middle;">
+                                        <path
+                                            d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48">
+                                        </path>
+                                    </svg>
+                                    @pub.NbPiecesJointes pièce(s)
+                                </span>
+                            }
+                        </div>
+                        <a href="/babillard/@pub.Id" class="btn btn-sm btn-outline-primary">Voir</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @* Pagination *@
+    @if (resultat.Total > resultat.Taille)
+    {
+        <nav class="mt-3">
+            <ul class="pagination justify-content-center">
+                @for (int i = 1; i <= Math.Ceiling((double)resultat.Total / resultat.Taille); i++)
+                {
+                    <li class="page-item @(i == page ? "active" : "")">
+                        <button class="page-link" @onclick="() => ChangePage(i)">@i</button>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}
+
+@if (form is not null)
+{
+    <PublicationFormModal Form="form" Classes="classes" Busy="saving" Error="@formError" OnSave="SaveAsync"
+                          OnCancel="CloseForm" />
+}
+
+@code {
+    private ResultatPagine<PublicationListeDto> resultat = new(0, 1, 20, []);
+    private List<ClasseResponse> classes = [];
+    private string recherche = "";
+    private string classeFilter = "";
+    private int page = 1;
+    private bool loading = true;
+    private string? loadError;
+
+    private PublicationForm? form;
+    private bool saving;
+    private string? formError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadClassesAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadClassesAsync()
+    {
+        try
+        {
+            classes = await ClassApi.GetAllAsync(actives: true);
+        }
+        catch { /* ignore */ }
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        loadError = null;
+        try
+        {
+            resultat = await BabillardApi.ListerAsync(
+                string.IsNullOrEmpty(recherche) ? null : recherche,
+                string.IsNullOrEmpty(classeFilter) ? null : classeFilter,
+                page, 20);
+        }
+        catch (ApiException e)
+        {
+            loadError = e.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void ChangePage(int newPage)
+    {
+        page = newPage;
+        _ = LoadAsync();
+    }
+
+    private void OpenCreate()
+    {
+        formError = null;
+        form = new PublicationForm();
+    }
+
+    private void CloseForm() => form = null;
+
+    private async Task SaveAsync()
+    {
+        if (form is null) return;
+        saving = true;
+        formError = null;
+        try
+        {
+            await BabillardApi.CreerAsync(form);
+            Toast.Success("Publication créée avec succès.");
+            form = null;
+            page = 1;
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            formError = e.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

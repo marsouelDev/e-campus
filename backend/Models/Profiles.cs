@@ -12,6 +12,9 @@ public class StudentProfile
 
     public DateOnly? BirthDate { get; set; }
 
+    public int? ClasseId { get; set; }
+    public Classe? Classe { get; set; }
+
     [MaxLength(100)]
     public string? ClassName { get; set; }
 

@@ -1,5 +1,7 @@
 @page "/users"
 @inject UserService UserApi
+@inject ClassService ClassApi
+@inject ToastService Toast
 @inject AuthSession Session
 
 <PageTitle>Utilisateurs · e-Campus</PageTitle>
@@ -14,15 +16,6 @@
         </div>
         <button class="btn btn-primary" @onclick="OpenCreate">+ Nouvel utilisateur</button>
     </div>
-
-    @* ---------- Notification ---------- *@
-    @if (notice is not null)
-    {
-        <div class="alert @(noticeWarning ? "alert-warning" : "alert-success") alert-dismissible fade show shadow-sm" role="status">
-            @notice
-            <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => notice = null"></button>
-        </div>
-    }
 
     @* ---------- Filtres ---------- *@
     <div class="card border-0 shadow-sm mb-3">
@@ -73,6 +66,7 @@
                         <tr>
                             <th class="ps-3">Utilisateur</th>
                             <th>Rôle</th>
+                            <th>Classe</th>
                             <th>Statut</th>
                             <th class="text-end pe-3">Actions</th>
                         </tr>
@@ -84,8 +78,8 @@
                             <tr @key="u.Id">
                                 <td class="ps-3">
                                     <div class="d-flex align-items-center gap-3">
-                                        <div class="rounded-circle bg-primary-subtle text-primary fw-semibold d-flex align-items-center justify-content-center shrink-0"
-                                             style="width: 40px; height: 40px;">
+                                        <div class="rounded-circle bg-primary-subtle text-primary fw-semibold d-flex align-items-center justify-content-center"
+                                             style="width: 40px; height: 40px; flex-shrink: 0;">
                                             @Initials(u.FullName)
                                         </div>
                                         <div>
@@ -107,6 +101,16 @@
                                 <td>
                                     <span class="badge @RoleBadge(u.Role)">@Roles.Label(u.Role)</span>
                                 </td>
+                                <td class="text-muted small">
+                                    @if (u.Role == Roles.Etudiant && !string.IsNullOrEmpty(u.ClasseLibelle))
+                                    {
+                                        <span class="badge text-bg-light border">@u.ClasseLibelle</span>
+                                    }
+                                    else
+                                    {
+                                        <span>—</span>
+                                    }
+                                </td>
                                 <td>
                                     @if (!u.IsActive)
                                     {
@@ -122,68 +126,76 @@
                                     }
                                 </td>
                                 <td class="text-end text-nowrap pe-3">
+                                    <button class="btn btn-sm btn-outline-info me-1"
+                                            @onclick="() => OpenDetail(u)">Détails</button>
                                     @if (CanManage(u.Role))
                                     {
-                                        <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEdit(u)">Modifier</button>
-                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => toReset = u">Mot de passe</button>
-                                        @if (!isSelf)
-                                        {
-                                            <button class="btn btn-sm @(u.IsActive ? "btn-outline-warning" : "btn-outline-success")"
-                                                    @onclick="() => ToggleActiveAsync(u)">
-                                                @(u.IsActive ? "Désactiver" : "Réactiver")
-                                            </button>
-                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => toDelete = u">Supprimer</button>
+                                        <button class="btn btn-sm btn-outline-primary"
+                                                @onclick="() => OpenEdit(u)">Modifier</button>
+                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => toReset = u">Mot de
+                                            passe</button>
+                                            @if (!isSelf)
+                                            {
+                                                <button class="btn btn-sm @(u.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                                        @onclick="() => ToggleActiveAsync(u)">
+                                                    @(u.IsActive ? "Désactiver" : "Réactiver")
+                                                </button>
+                                                <button class="btn btn-sm btn-outline-danger"
+                                                        @onclick="() => toDelete = u">Supprimer</button>
+                                            }
                                         }
-                                    }
                                     else
-                                    {
-                                        <span class="text-muted small">Réservé à l'administrateur</span>
-                                    }
-                                </td>
-                            </tr>
-                        }
+                                        {
+                                            <span class="text-muted small">Réservé à l'administrateur</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
 
-                        @if (rows.Count == 0)
-                        {
-                            <tr>
-                                <td colspan="4" class="text-center text-muted py-5">Aucun utilisateur trouvé.</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+                            @if (rows.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-5">Aucun utilisateur trouvé.</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             </div>
-        </div>
+        }
+    </RoleGuard>
+
+    @if (form is not null)
+    {
+        <UserFormModal Form="form" Parents="Parents" Classes="Classes" AllowedRoles="AllowedRoles" Busy="saving"
+                       Error="@formError" OnSave="SaveAsync" OnCancel="CloseForm" />
     }
-</RoleGuard>
 
-@if (form is not null)
-{
-    @* Attention : Error="@formError" (avec le @), sinon c'est le texte "formError" qui s'affiche *@
-    <UserFormModal Form="form" Parents="Parents" AllowedRoles="AllowedRoles" Busy="saving" Error="@formError"
-                   OnSave="SaveAsync" OnCancel="CloseForm" />
-}
+    @if (detailUser is not null)
+    {
+        <UserDetailModal User="detailUser" Parents="DetailParents" Children="DetailChildren"
+                         OnClose="() => detailUser = null" />
+    }
 
-<ConfirmModal Show="@(toReset is not null)" Title="Réinitialiser le mot de passe" ConfirmText="Réinitialiser"
-              ConfirmClass="btn-primary" Busy="busyAction" OnConfirm="ResetAsync" OnCancel="() => toReset = null">
-    Le mot de passe de <b>@toReset?.FullName</b> sera remplacé par le mot de passe par défaut, envoyé par email.
-    Il devra le changer à sa prochaine connexion.
-</ConfirmModal>
+    <ConfirmModal Show="@(toReset is not null)" Title="Réinitialiser le mot de passe" ConfirmText="Réinitialiser"
+                  ConfirmClass="btn-primary" Busy="busyAction" OnConfirm="ResetAsync" OnCancel="() => toReset = null">
+        Le mot de passe de <b>@toReset?.FullName</b> sera remplacé par le mot de passe par défaut, envoyé par email.
+        Il devra le changer à sa prochaine connexion.
+    </ConfirmModal>
 
-<ConfirmModal Show="@(toDelete is not null)" Title="Supprimer l'utilisateur" ConfirmText="Supprimer" Busy="busyAction"
-              OnConfirm="DeleteAsync" OnCancel="() => toDelete = null">
-    Supprimer définitivement <b>@toDelete?.FullName</b> ? Cette action est irréversible.
-    Pour conserver son historique, préférez « Désactiver ».
-</ConfirmModal>
+    <ConfirmModal Show="@(toDelete is not null)" Title="Supprimer l'utilisateur" ConfirmText="Supprimer" Busy="busyAction"
+                  OnConfirm="DeleteAsync" OnCancel="() => toDelete = null">
+        Supprimer définitivement <b>@toDelete?.FullName</b> ? Cette action est irréversible.
+        Pour conserver son historique, préférez « Désactiver ».
+    </ConfirmModal>
 
 @code {
     private List<UserResponse> users = [];
+    private List<ClasseResponse> classes = [];
     private string search = "";
     private string roleFilter = "";
     private bool loading = true;
     private string? loadError;
-
-    private string? notice;
-    private bool noticeWarning;
 
     private UserForm? form;
     private bool saving;
@@ -191,17 +203,30 @@
 
     private UserResponse? toDelete;
     private UserResponse? toReset;
+    private UserResponse? detailUser;
     private bool busyAction;
 
-    // Un Responsable ne gère ni les administrateurs, ni les autres responsables (règle de l'API)
     private bool IsAdmin => Session.User?.Role == Roles.Admin;
-    private bool CanManage(string role) => IsAdmin || !Roles.Admin.Contains(role);
+
+    private bool CanManage(string role) =>
+        IsAdmin || (role != Roles.Admin && role != Roles.Responsable);
+
     private IReadOnlyList<string> AllowedRoles => Roles.All.Where(CanManage).ToList();
     private IReadOnlyList<UserResponse> Parents => users.Where(u => u.Role == Roles.Parent).ToList();
+    private IReadOnlyList<ClasseResponse> Classes => classes.Where(c => c.IsActive).ToList();
+
+    private IReadOnlyList<UserResponse> DetailParents =>
+        detailUser?.Role == Roles.Etudiant
+            ? users.Where(u => u.Role == Roles.Parent && (detailUser.ParentIds?.Contains(u.Id) ?? false)).ToList()
+            : [];
+
+    private IReadOnlyList<UserResponse> DetailChildren =>
+        detailUser?.Role == Roles.Parent
+            ? users.Where(u => u.Role == Roles.Etudiant && (u.ParentIds?.Contains(detailUser.Id) ?? false)).ToList()
+            : [];
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
-    // ---------- Aides d'affichage ----------
     private static string Initials(string fullName)
     {
         var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -240,7 +265,11 @@
         loadError = null;
         try
         {
-            users = await UserApi.GetAllAsync();
+            var usersTask = UserApi.GetAllAsync();
+            var classesTask = ClassApi.GetAllAsync(actives: true);
+            await Task.WhenAll(usersTask, classesTask);
+            users = usersTask.Result;
+            classes = classesTask.Result;
         }
         catch (ApiException e)
         {
@@ -252,17 +281,10 @@
         }
     }
 
-    // 401 : session expirée. On ferme la session, et le layout renvoie vers /login.
     private void Fail(ApiException e, Action<string> show)
     {
         if (e.Status == HttpStatusCode.Unauthorized) Session.SignOut();
         else show(e.Message);
-    }
-
-    private void Notify(string message, bool warning = false)
-    {
-        notice = message;
-        noticeWarning = warning;
     }
 
     private void OpenCreate()
@@ -277,6 +299,11 @@
         form = UserForm.From(u);
     }
 
+    private void OpenDetail(UserResponse u)
+    {
+        detailUser = u;
+    }
+
     private void CloseForm() => form = null;
 
     private async Task SaveAsync()
@@ -289,17 +316,18 @@
             if (form.IsEdit)
             {
                 var updated = await UserApi.UpdateAsync(form.Id!.Value, form);
-                if (updated is not null) users = users.Select(u => u.Id == updated.Id ? updated : u).ToList();
-                Notify($"« {form.FullName} » a été modifié.");
+                if (updated is not null)
+                    users = users.Select(u => u.Id == updated.Id ? updated : u).ToList();
+                Toast.Success($"« {form.FullName} » a été modifié.");
             }
             else
             {
                 var result = await UserApi.CreateAsync(form);
                 users = [result.User, .. users];
                 if (result.EmailSent)
-                    Notify($"« {result.User.FullName} » a été créé : ses identifiants ont été envoyés par email.");
+                    Toast.Success($"« {result.User.FullName} » a été créé : ses identifiants ont été envoyés par email.");
                 else
-                    Notify($"« {result.User.FullName} » a été créé, mais l'email n'a pas pu être envoyé. Utilisez « Mot de passe » pour réessayer.", warning: true);
+                    Toast.Warning($"« {result.User.FullName} » a été créé, mais l'email n'a pas pu être envoyé.");
             }
             form = null;
         }
@@ -313,7 +341,6 @@
         }
     }
 
-    // Activer / désactiver : l'API remplace tous les champs, donc on renvoie ceux de l'utilisateur
     private async Task ToggleActiveAsync(UserResponse u)
     {
         var edit = UserForm.From(u);
@@ -321,12 +348,13 @@
         try
         {
             var updated = await UserApi.UpdateAsync(u.Id, edit);
-            if (updated is not null) users = users.Select(x => x.Id == updated.Id ? updated : x).ToList();
-            Notify($"« {u.FullName} » est maintenant {(edit.IsActive ? "actif" : "désactivé")}.");
+            if (updated is not null)
+                users = users.Select(x => x.Id == updated.Id ? updated : x).ToList();
+            Toast.Success($"« {u.FullName} » est maintenant {(edit.IsActive ? "actif" : "désactivé")}.");
         }
         catch (ApiException e)
         {
-            Fail(e, message => Notify(message, warning: true));
+            Toast.Warning(e.Message);
         }
     }
 
@@ -338,15 +366,15 @@
         {
             var sent = await UserApi.ResetPasswordAsync(toReset.Id);
             if (sent)
-                Notify($"Mot de passe de « {toReset.FullName} » réinitialisé : email envoyé.");
+                Toast.Success($"Mot de passe de « {toReset.FullName} » réinitialisé : email envoyé.");
             else
-                Notify($"Mot de passe de « {toReset.FullName} » réinitialisé, mais l'email n'a pas pu être envoyé.", warning: true);
+                Toast.Warning($"Mot de passe de « {toReset.FullName} » réinitialisé, mais l'email n'a pas pu être envoyé.");
             toReset = null;
         }
         catch (ApiException e)
         {
+            Toast.Warning(e.Message);
             toReset = null;
-            Fail(e, message => Notify(message, warning: true));
         }
         finally
         {
@@ -362,13 +390,13 @@
         {
             await UserApi.DeleteAsync(toDelete.Id);
             users = users.Where(u => u.Id != toDelete.Id).ToList();
-            Notify($"« {toDelete.FullName} » a été supprimé.");
+            Toast.Success($"« {toDelete.FullName} » a été supprimé.");
             toDelete = null;
         }
         catch (ApiException e)
         {
+            Toast.Warning(e.Message);
             toDelete = null;
-            Fail(e, message => Notify(message, warning: true));
         }
         finally
         {

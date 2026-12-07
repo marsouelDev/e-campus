@@ -16,13 +16,11 @@ public class UsersController(
     IConfiguration config,
     EmailService mailer) : ControllerBase
 {
-    // Un Responsable ne peut pas gérer les Admin ni les autres Responsables
     private bool CanManage(string targetRole) =>
         !Roles.AdminOnly.Contains(targetRole) || User.IsInRole(Roles.Admin);
 
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    // MODIFIÉ : erreur claire si la clé manque (au lieu d'une NullReferenceException)
     private string DefaultPassword =>
         config["DefaultUserPassword"] is { Length: > 0 } pwd
             ? pwd
@@ -39,7 +37,6 @@ public class UsersController(
         $"{prefix}{DateTime.UtcNow.Year}{userId:D4}";
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
-
 
     [HttpGet("all")]
     public async Task<ActionResult<IEnumerable<UserResponse>>> GetAll([FromQuery] string? role)
@@ -58,7 +55,6 @@ public class UsersController(
         var user = await db.Users.WithProfiles().FirstOrDefaultAsync(u => u.Id == id);
         return user is null ? NotFound() : Ok(UserResponse.From(user));
     }
-
 
     [HttpPost("create")]
     public async Task<ActionResult<UserResponse>> Create(CreateUserRequest req)
@@ -89,17 +85,29 @@ public class UsersController(
             MustChangePassword = true
         };
         db.Users.Add(user);
-        await db.SaveChangesAsync();   // pour obtenir user.Id
+        await db.SaveChangesAsync();
 
         switch (req.Role)
         {
             case Roles.Etudiant:
+                // ✅ Validation : la classe doit exister et être active
+                if (req.ClasseId.HasValue)
+                {
+                    var classeExiste = await db.Classes.AnyAsync(c => c.Id == req.ClasseId && c.IsActive);
+                    if (!classeExiste)
+                    {
+                        await tx.RollbackAsync();
+                        return BadRequest(new { message = "La classe sélectionnée est invalide ou inactive." });
+                    }
+                }
+
                 db.StudentProfiles.Add(new StudentProfile
                 {
                     UserId = user.Id,
                     Matricule = NewMatricule("ETU", user.Id),
                     BirthDate = req.BirthDate,
-                    ClassName = Clean(req.ClassName)
+                    ClasseId = req.ClasseId,  // ✅ NOUVEAU
+                    ClassName = null  // ⚠️ On ne remplit plus ClassName
                 });
                 foreach (var pid in parentIds)
                     db.ParentStudents.Add(new ParentStudent { ParentUserId = pid, StudentUserId = user.Id });
@@ -135,14 +143,12 @@ public class UsersController(
         await db.SaveChangesAsync();
         await tx.CommitAsync();
 
-        // Email après validation : s'il échoue, le compte existe quand même
         var sent = await mailer.SendWelcomeAsync(user.Email, user.FullName, DefaultPassword);
         Response.Headers["X-Email-Sent"] = sent ? "true" : "false";
 
         var created = await db.Users.WithProfiles().FirstAsync(u => u.Id == user.Id);
         return CreatedAtAction(nameof(GetOne), new { id = user.Id }, UserResponse.From(created));
     }
-
 
     [HttpPut("update/{id:int}")]
     public async Task<IActionResult> Update(int id, UpdateUserRequest req)
@@ -155,7 +161,6 @@ public class UsersController(
         if (id == CurrentUserId && !isActive)
             return BadRequest(new { message = "Tu ne peux pas désactiver ton propre compte." });
 
-        // Validation des parents AVANT toute modification
         List<int>? wantedParents = null;
         if (user.Role == Roles.Etudiant && req.ParentIds is not null)
         {
@@ -173,7 +178,7 @@ public class UsersController(
             case Roles.Etudiant:
                 var student = user.StudentProfile!;
                 student.BirthDate = req.BirthDate;
-                student.ClassName = Clean(req.ClassName);
+                student.ClasseId = req.ClasseId;  // ✅ NOUVEAU
 
                 if (wantedParents is not null)
                 {
@@ -204,7 +209,6 @@ public class UsersController(
         return Ok(UserResponse.From(updated));
     }
 
-
     [HttpDelete("delete/{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -220,7 +224,6 @@ public class UsersController(
         return NoContent();
     }
 
-
     [HttpPost("{id:int}/reset-password")]
     public async Task<IActionResult> ResetPassword(int id)
     {
@@ -232,7 +235,6 @@ public class UsersController(
         user.MustChangePassword = true;
         await db.SaveChangesAsync();
 
-        //  le résultat de l'envoi est renvoyé (avant : NoContent, l'échec était invisible)
         var sent = await mailer.SendResetAsync(user.Email, user.FullName, DefaultPassword);
         return Ok(new { emailSent = sent });
     }

@@ -18,9 +18,14 @@ var connStr = config.GetConnectionString("DefaultConnection")
 builder.Services.AddDbContext<ApplicationDbContext>(opt =>
     opt.UseMySql(connStr, new MySqlServerVersion(new Version(8, 0, 36))));
 
-// --- Services ---
+//  Services 
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<EmailService>();
+//  Services e-Babillard Publications
+builder.Services.AddScoped<PublicationService>();
+builder.Services.AddSingleton<IStockageFichiers, StockageFichiersLocal>();
+builder.Services.AddHttpContextAccessor();
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
@@ -82,7 +87,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 
-//  CORS : les adresses du frontend viennent de la configuration 
+// CORS : les adresses du frontend viennent de la configuration
 var frontendUrls = config.GetSection("App:FrontendUrls").Get<string[]>()
     ?? new[] { config["App:FrontendUrl"] ?? "http://localhost:3000" };
 
@@ -93,7 +98,6 @@ builder.Services.AddCors(opt => opt.AddDefaultPolicy(p =>
 
 var app = builder.Build();
 
-//  Migrations + premier admin 
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -127,7 +131,7 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
-    app.UseHttpsRedirection();   // en production uniquement
+    app.UseHttpsRedirection();   
 }
 
 app.UseCors();
