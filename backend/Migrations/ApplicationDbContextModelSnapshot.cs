@@ -36,6 +36,41 @@ namespace Backend.Migrations
                     b.ToTable("ManagerProfiles");
                 });
 
+            modelBuilder.Entity("Backend.Models.AnneeAcademique", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateOnly>("DateDebut")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("DateFin")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Libelle")
+                        .IsUnique();
+
+                    b.ToTable("AnneesAcademiques");
+                });
+
             modelBuilder.Entity("Backend.Models.Ciblage", b =>
                 {
                     b.Property<int>("Id")
@@ -109,6 +144,46 @@ namespace Backend.Migrations
                     b.ToTable("Classes");
                 });
 
+            modelBuilder.Entity("Backend.Models.Journal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("Entite")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int?>("EntiteId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Utilisateur")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<int?>("UtilisateurId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Journals");
+                });
+
             modelBuilder.Entity("Backend.Models.ParentProfile", b =>
                 {
                     b.Property<int>("UserId")
@@ -140,6 +215,35 @@ namespace Backend.Migrations
                     b.HasIndex("StudentUserId");
 
                     b.ToTable("ParentStudents");
+                });
+
+            modelBuilder.Entity("Backend.Models.Periode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AnneeAcademiqueId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("DateDebut")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("DateFin")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnneeAcademiqueId");
+
+                    b.ToTable("Periodes");
                 });
 
             modelBuilder.Entity("Backend.Models.PieceJointe", b =>
@@ -381,6 +485,17 @@ namespace Backend.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("Backend.Models.Periode", b =>
+                {
+                    b.HasOne("Backend.Models.AnneeAcademique", "AnneeAcademique")
+                        .WithMany("Periodes")
+                        .HasForeignKey("AnneeAcademiqueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AnneeAcademique");
+                });
+
             modelBuilder.Entity("Backend.Models.PieceJointe", b =>
                 {
                     b.HasOne("Backend.Models.Publication", "Publication")
@@ -430,6 +545,11 @@ namespace Backend.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Backend.Models.AnneeAcademique", b =>
+                {
+                    b.Navigation("Periodes");
                 });
 
             modelBuilder.Entity("Backend.Models.Classe", b =>

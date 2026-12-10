@@ -23,6 +23,11 @@ public class ApplicationDbContext : DbContext
     public DbSet<Ciblage> Ciblages => Set<Ciblage>();
     public DbSet<PieceJointe> PiecesJointes => Set<PieceJointe>();
 
+    // --- Module e-Académie ---
+    public DbSet<AnneeAcademique> AnneesAcademiques => Set<AnneeAcademique>();
+    public DbSet<Periode> Periodes => Set<Periode>();
+    public DbSet<Journal> Journals => Set<Journal>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<User>(e =>
@@ -75,6 +80,14 @@ public class ApplicationDbContext : DbContext
         b.Entity<PieceJointe>(e =>
         {
             e.HasIndex(pj => pj.PublicationId);
+        });
+
+        // --- Module e-Académie ---
+        b.Entity<AnneeAcademique>(e =>
+        {
+            e.HasIndex(a => a.Libelle).IsUnique();
+            e.HasMany(a => a.Periodes).WithOne(p => p.AnneeAcademique)
+                .HasForeignKey(p => p.AnneeAcademiqueId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

@@ -45,6 +45,18 @@
                         <NavLink class="sidebar-link" href="Babillard" title="Babillard">
                             <Icon Name="message" /> <span class="label">Babillard</span>
                         </NavLink>
+
+                        @* --- Module e-Académie --- *@
+                        <AuthorizeView Roles="@AcademieRoles.Manage" Context="acad">
+                            <NavLink class="sidebar-link" href="annees" title="Années académiques">
+                                <Icon Name="calendar" /> <span class="label">Années académiques</span>
+                            </NavLink>
+                        </AuthorizeView>
+                        <AuthorizeView Roles="Admin" Context="adminj">
+                            <NavLink class="sidebar-link" href="journal" title="Journal">
+                                <Icon Name="book" /> <span class="label">Journal</span>
+                            </NavLink>
+                        </AuthorizeView>
                     </nav>
                 </aside>
 

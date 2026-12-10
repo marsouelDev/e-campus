@@ -26,6 +26,7 @@ builder.Services.AddScoped<PublicationService>();
 builder.Services.AddSingleton<IStockageFichiers, StockageFichiersLocal>();
 builder.Services.AddHttpContextAccessor();
 
+builder.Services.AddScoped<JournalService>();   // e-Académie : traçabilité des actions sensibles
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
