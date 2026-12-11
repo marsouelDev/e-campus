@@ -1,66 +1,79 @@
 @inject ToastService ToastService
 @implements IDisposable
 
-@* Toast notifications : côté gauche, petite bande, disparaît après 10s *@
-<div class="toast-container position-fixed top-0 inset-s-0 p-2" style="z-index: 1090; max-width: 320px;">
+<div class="app-toast-stack" aria-live="polite">
     @foreach (var toast in toasts)
     {
-        <div class="toast show mb-2 @(toast.Warning ? "border-warning" : "border-success")"
-             role="alert"
-             aria-live="assertive"
-             aria-atomic="true"
-             style="border-left: 4px solid @(toast.Warning ? "#ffc107" : "#198754");
-                    background: white;
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-                    border-radius: 6px;">
-            <div class="toast-header border-0 py-2 px-3 bg-light">
-                <span class="me-2" style="font-size: 1rem;">@(toast.Warning ? "⚠️" : "✅")</span>
-                <strong class="me-auto small text-muted">@(toast.Warning ? "Attention" : "Succès")</strong>
-                <button type="button"
-                        class="btn-close"
-                        style="font-size: 0.7rem;"
-                        @onclick="() => Remove(toast)"
-                        aria-label="Fermer">
-                </button>
+        <div @key="toast" class="app-toast @(toast.Warning ? "is-warning" : "")" role="alert" aria-atomic="true"
+             style="--duration: @(DurationSeconds)s;">
+
+            <span class="app-toast__icon" aria-hidden="true">
+                @if (toast.Warning)
+                {
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 8v5M12 17h.01" />
+                    </svg>
+                }
+                else
+                {
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 13l4 4L19 7" />
+                    </svg>
+                }
+            </span>
+
+            <div class="app-toast__content">
+                <div class="app-toast__title">@(toast.Warning ? "Attention" : "Succès")</div>
+                <div class="app-toast__message">@toast.Message</div>
             </div>
-            <div class="toast-body small py-2 px-3">
-                @toast.Message
-            </div>
+
+            <button type="button" class="app-toast__close" @onclick="() => Remove(toast)" aria-label="Fermer">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"
+                     stroke-linecap="round">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+
+            <div class="app-toast__progress"></div>
         </div>
     }
 </div>
 
 @code {
-    private List<ToastMessage> toasts = [];
+    private readonly List<ToastMessage> toasts = [];
+    private readonly CancellationTokenSource cts = new();
     private const int DurationSeconds = 10;
 
-    protected override void OnInitialized()
-    {
-        ToastService.OnShow += HandleShow;
-    }
+    protected override void OnInitialized() => ToastService.OnShow += HandleShow;
 
     private void HandleShow(ToastMessage toast)
     {
-        toasts.Add(toast);
-        StateHasChanged();
-
-        // Disparition automatique après 10 secondes
-        _ = Task.Delay(DurationSeconds * 1000).ContinueWith(_ =>
+        _ = InvokeAsync(async () =>
         {
-            InvokeAsync(() => Remove(toast));
+            toasts.Add(toast);
+            StateHasChanged();
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(DurationSeconds), cts.Token);
+                Remove(toast);
+            }
+            catch (TaskCanceledException) { }
         });
     }
 
     private void Remove(ToastMessage toast)
     {
         if (toasts.Remove(toast))
-        {
             StateHasChanged();
-        }
     }
 
     public void Dispose()
     {
         ToastService.OnShow -= HandleShow;
+        cts.Cancel();
+        cts.Dispose();
     }
 }

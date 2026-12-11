@@ -1,0 +1,53 @@
+@* Squelette de chargement d'un tableau de données (Tailwind) *@
+<div class="overflow-hidden rounded-xl border border-[#e1e6ef] bg-white shadow-[0_1px_3px_rgba(31,56,100,0.05)]"
+     role="status" aria-busy="true" aria-label="Chargement">
+
+    <div class="flex flex-wrap gap-2.5 p-4">
+        <span class="@Skel h-9.5 w-70 max-w-full"></span>
+        <span class="@Skel h-9.5 w-42.5"></span>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full">
+            <thead>
+                <tr class="bg-[#f7f8fb]">
+                    @foreach (var h in Headers)
+                    {
+                        <th
+                            class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-widest whitespace-nowrap text-[#6b7488]">
+                            @h</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Rows; i++)
+                    {
+                        <tr class="border-t border-[#eef1f6]">
+                            @for (var j = 0; j < Headers.Length; j++)
+                            {
+                                <td class="px-4 py-3.5">
+                                    <span class="@Skel block h-3.5 min-w-9"
+                                          style="width: @(Widths[(i + j) % Widths.Length])%"></span>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex items-center justify-between border-t border-[#eef1f6] px-4 py-3">
+            <span class="@Skel block h-3 w-30"></span>
+            <span class="@Skel block h-8 w-47.5"></span>
+        </div>
+    </div>
+
+@code {
+    [Parameter, EditorRequired] public string[] Headers { get; set; } = [];
+    [Parameter] public int Rows { get; set; } = 6;
+
+    private const string Skel = "animate-pulse rounded-md bg-slate-200";
+
+    // Largeurs variées pour un rendu plus naturel
+    private static readonly int[] Widths = [70, 85, 55, 75, 60, 90, 50];
+}

@@ -9,7 +9,6 @@ public sealed record CreateUserResult(UserResponse User, bool EmailSent);
 
 public sealed record ResetPasswordResponse(bool EmailSent);
 
-// ✅ UserResponse avec ClasseId et ClasseLibelle
 public sealed record UserResponse(
     int Id,
     string Email,
@@ -28,7 +27,6 @@ public sealed record UserResponse(
     string? Profession = null,
     string? Address = null);
 
-// ✅ UserForm UNIFIÉE (une seule définition)
 public sealed class UserForm
 {
     public int? Id { get; set; }
@@ -53,7 +51,7 @@ public sealed class UserForm
 
     // Étudiant
     public DateOnly? BirthDate { get; set; }
-    public int? ClasseId { get; set; }  // ✅ Remplace ClassName
+    public int? ClasseId { get; set; }  
 
     public List<int> ParentIds { get; set; } = [];
 

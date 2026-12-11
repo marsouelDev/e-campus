@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography.X509Certificates;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
@@ -15,7 +16,7 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
     private string LoginUrl => config["App:LoginUrl"] ?? "";
 
     /// <summary>
-    /// Envoie un email. Renvoie false en cas d'échec, sans planter l'appelant.
+    /// Envoie un email via Brevo (API) ou SMTP. Renvoie false en cas d'échec.
     /// </summary>
     public async Task<bool> SendAsync(string toEmail, string toName, string subject, string htmlBody)
     {
@@ -48,8 +49,7 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
             if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(fromAddress) ||
                 !int.TryParse(s["Port"], out var port))
             {
-                logger.LogError("Configuration Email incomplète (Host, Port, FromAddress). " +
-                                "Vérifie docker-compose, .env, appsettings.json ou les user-secrets.");
+                logger.LogWarning("Configuration Email incomplète (Host, Port, FromAddress). Email ignoré pour {Email}.", toEmail);
                 return false;
             }
 
@@ -60,6 +60,38 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
             message.Body = new BodyBuilder { HtmlBody = htmlBody }.ToMessageBody();
 
             using var client = new SmtpClient { Timeout = 15000 };
+
+            // ✅ Contourne le bug Windows/MailKit : erreur de révocation de certificat
+            client.ServerCertificateValidationCallback = (sender, certificate, chain, sslPolicyErrors) =>
+            {
+                // Aucun problème SSL
+                if (sslPolicyErrors == System.Net.Security.SslPolicyErrors.None)
+                    return true;
+
+                // Erreurs de chaîne de certificats
+                if (sslPolicyErrors.HasFlag(System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors))
+                {
+                    if (chain != null)
+                    {
+                        foreach (var status in chain.ChainStatus)
+                        {
+                            // Ignorer uniquement les erreurs de révocation (fréquentes sur Windows)
+                            if (status.Status == X509ChainStatusFlags.RevocationStatusUnknown ||
+                                status.Status == X509ChainStatusFlags.OfflineRevocation ||
+                                status.Status == X509ChainStatusFlags.RevocationStatusUnknown)
+                            {
+                                continue;
+                            }
+                            // Toute autre erreur de certificat → refuser
+                            return false;
+                        }
+                        return true;
+                    }
+                }
+
+                // Autres erreurs SSL → refuser par sécurité
+                return false;
+            };
 
             if (string.IsNullOrWhiteSpace(username))
             {
@@ -91,6 +123,9 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
         }
     }
 
+    /// <summary>
+    /// Envoi via l'API Brevo (Sendinblue)
+    /// </summary>
     private async Task<bool> SendViaBrevoApiAsync(string apiKey, string fromAddress, string fromName,
         string toEmail, string toName, string subject, string htmlBody)
     {
@@ -113,30 +148,27 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
         return false;
     }
 
+    /// <summary>
+    /// Email de bienvenue (création de compte)
+    /// </summary>
     public Task<bool> SendWelcomeAsync(string toEmail, string fullName, string defaultPassword) =>
         SendAsync(toEmail, fullName, $"Bienvenue sur {AppName}", Template(
             fullName,
             $"Un compte a été créé pour vous sur <b>{WebUtility.HtmlEncode(AppName)}</b>.",
             toEmail, defaultPassword));
 
+    /// <summary>
+    /// Email de réinitialisation de mot de passe
+    /// </summary>
     public Task<bool> SendResetAsync(string toEmail, string fullName, string defaultPassword) =>
         SendAsync(toEmail, fullName, $"Votre mot de passe a été réinitialisé ({AppName})", Template(
             fullName,
             "Votre mot de passe a été réinitialisé par un administrateur.",
             toEmail, defaultPassword));
 
-    // ✅ NOUVEAU : Email de notification de publication 
-
     /// <summary>
-    /// Envoie une notification de nouvelle publication à un destinataire.
+    /// Email de notification de nouvelle publication
     /// </summary>
-    /// <param name="toEmail">Email du destinataire</param>
-    /// <param name="toName">Nom du destinataire</param>
-    /// <param name="titre">Titre de la publication</param>
-    /// <param name="description">Description de la publication</param>
-    /// <param name="auteurNom">Nom de l'auteur</param>
-    /// <param name="datePublication">Date de publication</param>
-    /// <param name="publicationId">Id de la publication (pour le lien de détail)</param>
     public Task<bool> SendPublicationAsync(
         string toEmail, string toName,
         string titre, string description,
@@ -148,6 +180,9 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
         return SendAsync(toEmail, toName, subject, html);
     }
 
+    /// <summary>
+    /// Template HTML pour les notifications de publication
+    /// </summary>
     private string PublicationTemplate(
         string fullName, string titre, string description,
         string auteurNom, DateTime datePublication, int publicationId)
@@ -169,14 +204,8 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
             </div>
 
             <table style="width:100%;font-size:14px;color:#666;margin-top:15px">
-              <tr>
-                <td><b>Publié par :</b></td>
-                <td>{WebUtility.HtmlEncode(auteurNom)}</td>
-              </tr>
-              <tr>
-                <td><b>Date :</b></td>
-                <td>{dateStr}</td>
-              </tr>
+              <tr><td><b>Publié par :</b></td><td>{WebUtility.HtmlEncode(auteurNom)}</td></tr>
+              <tr><td><b>Date :</b></td><td>{dateStr}</td></tr>
             </table>
 
             <p style="margin-top:25px">
@@ -197,6 +226,9 @@ public class EmailService(IConfiguration config, ILogger<EmailService> logger)
         """;
     }
 
+    /// <summary>
+    /// Template HTML pour les emails de bienvenue et réinitialisation
+    /// </summary>
     private string Template(string fullName, string intro, string email, string password) => $"""
         <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto">
           <p>Bonjour {WebUtility.HtmlEncode(fullName)},</p>

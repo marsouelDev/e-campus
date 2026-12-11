@@ -3,6 +3,7 @@
 @inject AuthSession Session
 @inject AuthService Auth
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <AuthorizeView Context="mainAuth">
     <Authorized Context="authCtx">
@@ -22,30 +23,43 @@
 
                 <aside class="sidebar @(sidebarOpen ? "open" : "") @(collapsed ? "collapsed" : "")"
                        aria-label="Navigation principale">
+
                     <a href="" class="sidebar-brand" title="e-Campus">
-                        <span class="label">e-Campus</span>
+                        <img src="@Assets["assets/Logo.png"]" alt="Logo e-Campus" class="brand-logo" />
+                        <span class="brand-text label">
+                            <span class="brand-name">e-Campus</span>
+                        </span>
                     </a>
 
                     <nav class="sidebar-nav" @onclick="CloseMenus">
+                        <span class="sidebar-section label">Menu</span>
+
                         <NavLink class="sidebar-link" href="" Match="NavLinkMatch.All" title="Accueil">
-                            <Icon Name="home" /> <span class="label">Accueil</span>
+                            <Icon Name="home" Size="20" /> <span class="label">Accueil</span>
                         </NavLink>
-
-                        <AuthorizeView Roles="Admin,Responsable" Context="adminCtx">
-                            <NavLink class="sidebar-link" href="Users" title="Utilisateurs">
-                                <Icon Name="users" /> <span class="label">Utilisateurs</span>
-                            </NavLink>
-                        </AuthorizeView>
-
-                        <AuthorizeView Roles="Admin,Responsable" Context="classCtx">
-                            <NavLink class="sidebar-link" href="Classes" title="Classes">
-                                <Icon Name="graduation" /> <span class="label">Classes</span>
-                            </NavLink>
-                        </AuthorizeView>
                         <NavLink class="sidebar-link" href="Babillard" title="Babillard">
-                            <Icon Name="message" /> <span class="label">Babillard</span>
+                            <Icon Name="message" Size="20" /> <span class="label">Babillard</span>
                         </NavLink>
+
+                        @* Admin + Responsable académique *@
+                        <AuthorizeView Roles="@Roles.AdminOnlyCsv" Context="adminCtx">
+                            <span class="sidebar-section label">Administration</span>
+
+                            <NavLink class="sidebar-link" href="Users" title="Utilisateurs">
+                                <Icon Name="users" Size="20" /> <span class="label">Utilisateurs</span>
+                            </NavLink>
+                            <NavLink class="sidebar-link" href="Classes" title="Classes">
+                                <Icon Name="graduation" Size="20" /> <span class="label">Classes</span>
+                            </NavLink>
+                        </AuthorizeView>
                     </nav>
+
+                    <div class="sidebar-footer">
+                        <button type="button" class="sidebar-link sidebar-logout" title="Déconnexion"
+                                @onclick="LogoutAsync">
+                            <Icon Name="logout" Size="20" /> <span class="label">Déconnexion</span>
+                        </button>
+                    </div>
                 </aside>
 
                 <div class="app-main">
@@ -55,7 +69,7 @@
                             <Icon Name="menu" Size="22" />
                         </button>
 
-                        @* Ordinateur (icônes seules réduit) *@
+                        @* Ordinateur *@
                         <button class="icon-button d-none d-lg-inline-flex" @onclick="ToggleCollapse"
                                 aria-label="@(collapsed ? "Agrandir le menu" : "Réduire le menu")"
                                 title="@(collapsed ? "Agrandir le menu" : "Réduire le menu")"
@@ -63,35 +77,112 @@
                             <Icon Name="menu" Size="22" />
                         </button>
 
-                        <span class="fw-semibold d-lg-none">e-Campus</span>
+                        <div class="topbar-right ms-auto">
+                            <span class="year-badge d-none d-sm-inline-flex" title="Année académique en cours">
+                                <Icon Name="calendar" Size="15" />
+                                <span>Année académique @AcademicYear</span>
+                            </span>
 
-                        <div class="user-menu ms-auto">
-                            <button class="user-button" @onclick="ToggleUserMenu" aria-haspopup="true"
-                                    aria-expanded="@(userMenuOpen ? "true" : "false")">
-                                <span class="avatar">@Initials(user.FullName)</span>
-                                <span class="d-none d-md-flex flex-column text-start lh-sm">
-                                    <span class="small fw-semibold">@user.FullName</span>
-                                    <span class="text-muted role-label">@Roles.Label(user.Role)</span>
-                                </span>
-                                <Icon Name="chevron" Size="16" />
+                            @* ===== Thème clair / sombre ===== *@
+                            <button class="icon-button" @onclick="ToggleTheme"
+                                    aria-label="@(isDark ? "Passer au mode clair" : "Passer au mode sombre")"
+                                    title="@(isDark ? "Mode clair" : "Mode sombre")">
+                                @if (isDark)
+                                {
+                                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="4" />
+                                        <path
+                                        d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+                                    </svg>
+                                }
+                                else
+                                {
+                                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+                                    </svg>
+                                }
                             </button>
 
-                            @if (userMenuOpen)
-                            {
-                                <div class="menu-backdrop" @onclick="CloseMenus"></div>
-                                <div class="user-dropdown" role="menu">
-                                    <div class="px-3 py-2 border-bottom">
-                                        <div class="fw-semibold small">@user.FullName</div>
-                                        <div class="text-muted small text-truncate">@user.Email</div>
+                            @* ===== Notifications ===== *@
+                            <div class="notif-menu">
+                                <button class="icon-button notif-button" @onclick="ToggleNotif" aria-label="Notifications"
+                                        title="Notifications" aria-haspopup="true"
+                                        aria-expanded="@(notifOpen ? "true" : "false")">
+                                    <Icon Name="bell" Size="22" />
+                                    @if (unreadCount > 0)
+                                    {
+                                        <span class="notif-badge">@(unreadCount > 9 ? "9+" : unreadCount.ToString())</span>
+                                    }
+                                </button>
+
+                                @if (notifOpen)
+                                {
+                                    <div class="menu-backdrop" @onclick="CloseMenus"></div>
+                                    <div class="notif-dropdown" role="menu">
+                                        <div class="notif-header">
+                                            <span class="fw-semibold small">Notifications</span>
+                                            @if (unreadCount > 0)
+                                            {
+                                                <button class="notif-link" @onclick="MarkAllRead">Tout marquer comme lu</button>
+                                            }
+                                        </div>
+
+                                        @if (unreadCount == 0)
+                                        {
+                                            <div class="notif-empty">
+                                                <Icon Name="bell" Size="28" />
+                                                <span>Aucune nouvelle notification</span>
+                                            </div>
+                                        }
                                     </div>
-                                    <a href="change-password" class="dropdown-item-lite" role="menuitem">
-                                        <Icon Name="key" Size="16" /> Mon mot de passe
-                                    </a>
-                                    <button class="dropdown-item-lite text-danger" role="menuitem" @onclick="LogoutAsync">
-                                        <Icon Name="logout" Size="16" /> Déconnexion
-                                    </button>
-                                </div>
-                            }
+                                }
+                            </div>
+
+                            <span class="topbar-sep"></span>
+
+                            @* ===== Menu utilisateur ===== *@
+                            <div class="user-menu">
+                                <button class="user-button" @onclick="ToggleUserMenu" aria-haspopup="true"
+                                        aria-expanded="@(userMenuOpen ? "true" : "false")">
+                                    <span class="avatar">@Initials(user.FullName)</span>
+                                    <span class="d-none d-md-flex flex-column text-start lh-sm">
+                                        <span class="user-name">@user.FullName</span>
+                                        <span class="role-label">@Roles.Label(user.Role)</span>
+                                    </span>
+                                    <span class="user-chevron @(userMenuOpen ? "open" : "")">
+                                        <Icon Name="chevron" Size="16" />
+                                    </span>
+                                </button>
+
+                                @if (userMenuOpen)
+                                {
+                                    <div class="menu-backdrop" @onclick="CloseMenus"></div>
+                                    <div class="user-dropdown" role="menu">
+                                        <div class="user-dropdown-head">
+                                            <span class="avatar avatar-solid">@Initials(user.FullName)</span>
+                                            <div class="min-w-0">
+                                                <div class="fw-semibold small text-truncate">@user.FullName</div>
+                                                <div class="text-muted small text-truncate">@user.Email</div>
+                                            </div>
+                                        </div>
+
+                                        <a href="Profile" class="dropdown-item-lite" role="menuitem">
+                                            <Icon Name="user" Size="16" /> Mon profil
+                                        </a>
+                                        <a href="change-password" class="dropdown-item-lite" role="menuitem">
+                                            <Icon Name="key" Size="16" /> Mon mot de passe
+                                        </a>
+
+                                        <div class="dropdown-divider-lite"></div>
+
+                                        <button class="dropdown-item-lite text-danger" role="menuitem" @onclick="LogoutAsync">
+                                            <Icon Name="logout" Size="16" /> Déconnexion
+                                        </button>
+                                    </div>
+                                }
+                            </div>
                         </div>
                     </header>
 
@@ -102,7 +193,6 @@
                     </main>
                 </div>
 
-                @* Toast notifications global *@
                 <ToastContainer />
             </div>
         }
@@ -111,7 +201,6 @@
         <RedirectTo Url="login" />
     </NotAuthorized>
     <Authorizing>
-        @* Skeleton : reprend la forme de l'application pendant la vérification de session *@
         <div class="app-shell" role="status" aria-busy="true" aria-label="Chargement">
             <aside class="sidebar sk-sidebar">
                 <div class="sk-brand">
@@ -120,6 +209,7 @@
                 </div>
                 <div class="sk-nav">
                     <span class="sk sk-line sk-w-30"></span>
+                    <span class="sk sk-link"></span>
                     <span class="sk sk-link"></span>
                     <span class="sk sk-line sk-w-30"></span>
                     <span class="sk sk-link"></span>
@@ -130,7 +220,9 @@
             <div class="app-main">
                 <header class="topbar">
                     <span class="sk sk-icon"></span>
-                    <div class="ms-auto d-flex align-items-center gap-2">
+                    <div class="ms-auto d-flex align-items-center gap-3">
+                        <span class="sk sk-badge d-none d-sm-block"></span>
+                        <span class="sk sk-icon"></span>
                         <span class="sk sk-avatar"></span>
                         <span class="sk sk-line sk-w-120 d-none d-md-block"></span>
                     </div>
@@ -153,13 +245,45 @@
 </AuthorizeView>
 
 @code {
-    private bool sidebarOpen; // tiroir mobile
-    private bool collapsed; // sidebar réduite (ordinateur)
+    private bool sidebarOpen;
+    private bool collapsed;
     private bool userMenuOpen;
+    private bool notifOpen;
+    private bool isDark;
+
+    // À brancher sur ton service de notifications
+    private int unreadCount = 0;
+
+    private static string AcademicYear
+    {
+        get
+        {
+            var now = DateTime.Now;
+            var start = now.Month >= 9 ? now.Year : now.Year - 1;
+            return $"{start}-{start + 1}";
+        }
+    }
 
     protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
 
-    // Après chaque navigation, on referme la sidebar (mobile) et le menu utilisateur
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            isDark = await JS.InvokeAsync<bool>("appTheme.isDark");
+            StateHasChanged();
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task ToggleTheme()
+    {
+        isDark = !isDark;
+        await JS.InvokeVoidAsync("appTheme.set", isDark);
+    }
+
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         CloseMenus();
@@ -170,20 +294,35 @@
     {
         sidebarOpen = !sidebarOpen;
         userMenuOpen = false;
+        notifOpen = false;
     }
 
     private void ToggleCollapse()
     {
         collapsed = !collapsed;
         userMenuOpen = false;
+        notifOpen = false;
     }
 
-    private void ToggleUserMenu() => userMenuOpen = !userMenuOpen;
+    private void ToggleUserMenu()
+    {
+        userMenuOpen = !userMenuOpen;
+        notifOpen = false;
+    }
+
+    private void ToggleNotif()
+    {
+        notifOpen = !notifOpen;
+        userMenuOpen = false;
+    }
+
+    private void MarkAllRead() => unreadCount = 0;
 
     private void CloseMenus()
     {
         sidebarOpen = false;
         userMenuOpen = false;
+        notifOpen = false;
     }
 
     private async Task LogoutAsync()

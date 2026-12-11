@@ -3,94 +3,156 @@
 @inject ToastService Toast
 @inject NavigationManager Nav
 
-<PageTitle>@(publication?.Titre ?? "Publication") · e-Campus</PageTitle>
+<PageTitle>@(publication?.Titre ?? "Détail") · e-Campus</PageTitle>
 
-@if (loading)
-{
-    <div class="text-center text-muted py-5">
-        <div class="spinner-border spinner-border-sm me-2"></div>
-        Chargement…
-    </div>
-}
-else if (loadError is not null)
-{
-    <div class="alert alert-danger">@loadError</div>
-}
-else if (publication is not null)
-{
-    <div class="card border-0 shadow-sm mb-4">
-        <div class="card-body">
-            <div class="d-flex justify-content-between align-items-start mb-3">
-                <div class="d-flex gap-2 flex-wrap">
-                    @foreach (var c in publication.Ciblages)
-                    {
-                        <span class="badge text-bg-primary">@c.Libelle</span>
-                    }
-                    <span class="badge @StatutPublication.BadgeClass(publication.Statut)">
-                        @StatutPublication.Label(publication.Statut)
-                    </span>
-                </div>
-                <small class="text-muted">@publication.DatePublication.ToString("dd/MM/yyyy HH:mm")</small>
+<div class="mx-auto w-full max-w-3xl">
+
+    @* ---------- Retour ---------- *@
+    <a href="/babillard"
+       class="mb-4 inline-flex items-center gap-2 text-[13px] font-semibold text-[#1f3864] no-underline! hover:underline!">
+        <Icon Name="arrow-left" Size="16" /> Retour aux publications
+    </a>
+
+    @if (loading)
+    {
+        @* ---------- Squelette ---------- *@
+        <div class="rounded-xl border border-[#e1e6ef] bg-white p-7 shadow-[0_1px_3px_rgba(31,56,100,0.05)]" role="status"
+             aria-busy="true" aria-label="Chargement">
+            <div class="flex gap-2">
+                <span class="@Skel h-6 w-25 rounded-full"></span>
+                <span class="@Skel h-6 w-20 rounded-full"></span>
+            </div>
+            <span class="@Skel mt-5 block h-7 w-[70%]"></span>
+            <span class="@Skel mt-6 block h-3.5 w-[40%]"></span>
+            <div class="mt-7 space-y-2.5">
+                <span class="@Skel block h-3.5 w-full"></span>
+                <span class="@Skel block h-3.5 w-[92%]"></span>
+                <span class="@Skel block h-3.5 w-[75%]"></span>
+            </div>
+        </div>
+    }
+    else if (loadError is not null)
+    {
+        <div class="flex items-start gap-2.5 rounded-lg bg-red-50 px-3.5 py-3 text-[13px] text-red-700" role="alert">
+            <span class="mt-0.5 shrink-0">
+                <Icon Name="x-circle" Size="16" />
+            </span>
+            <span>@loadError</span>
+        </div>
+    }
+    else if (publication is not null)
+    {
+        <article
+            class="rounded-xl border border-[#e1e6ef] bg-white p-7 shadow-[0_1px_3px_rgba(31,56,100,0.05)] max-sm:p-4.5">
+
+            @* ---------- Pastilles ---------- *@
+            <div class="flex flex-wrap items-center gap-2">
+                @foreach (var c in publication.Ciblages)
+                {
+                    <span class="@Pill bg-[#eef3fb] text-[#2f5496]">@TypeCible.Label(c.Type) : @c.Libelle</span>
+                }
+                <span class="@Pill @StatutCls(publication.Statut)">@StatutPublication.Label(publication.Statut)</span>
             </div>
 
-            <h2 class="card-title mb-3">@publication.Titre</h2>
-            <div class="card-text mb-3" style="white-space: pre-wrap;">@publication.Description</div>
+            @* ---------- Titre + date ---------- *@
+            <div class="mt-4.5 text-[22px] font-bold leading-snug text-slate-900">@publication.Titre</div>
 
+            <div class="mt-3.5 flex items-center gap-1.5 text-[12px] text-slate-500">
+                <Icon Name="calendar" Size="14" />
+                <span>Publiée le @publication.DatePublication.ToString("dd/MM/yyyy à HH:mm")</span>
+            </div>
+
+            @* ---------- Description ---------- *@
+            <div class="mt-5.5 border-t border-[#eef1f6] pt-5.5 text-[14px] leading-relaxed text-slate-700"
+                 style="white-space: pre-wrap;">@publication.Description</div>
+
+            @* ---------- Pièces jointes ---------- *@
             @if (publication.PiecesJointes.Count > 0)
             {
-                <h6 class="text-uppercase text-muted small fw-semibold mb-2">Pièces jointes</h6>
-                <div class="d-flex flex-wrap gap-2 mb-3">
-                    @foreach (var pj in publication.PiecesJointes)
-                    {
-                        <a href="@BabillardApi.UrlTelechargement(publication.Id, pj.Id)"
-                           class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2" target="_blank">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                                 stroke="currentColor" stroke-width="2">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                <polyline points="7 10 12 15 17 10"></polyline>
-                                <line x1="12" y1="15" x2="12" y2="3"></line>
-                            </svg>
-                            @pj.NomFichier
-                        </a>
-                    }
+                <div class="mt-6.5 border-t border-[#eef1f6] pt-5.5">
+                    <div class="mb-3.5 text-[15px] font-bold text-slate-900">
+                        Pièces jointes (@publication.PiecesJointes.Count)
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        @foreach (var pj in publication.PiecesJointes)
+                        {
+                            var piece = pj; @* capture pour lambda *@
+                            <div class="flex items-center gap-3 rounded-xl border border-[#e1e6ef] bg-slate-50 p-3">
+                                <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-[#eef3fb] text-[#2f5496]">
+                                    <Icon Name="file" Size="20" />
+                                </span>
+                                <span class="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-900"
+                                      title="@piece.NomFichier">@piece.NomFichier</span>
+
+                                @* ✅ Bouton téléchargement avec JSInterop (token JWT inclus) *@
+                                <button type="button" @onclick="() => Telecharger(piece)" disabled="@downloading"
+                                        class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1f6f5c] px-3 py-2 text-[12px] font-semibold text-white! no-underline! transition hover:bg-[#185a4a] disabled:opacity-50 disabled:cursor-not-allowed">
+                                    @if (downloading && downloadingId == piece.Id)
+                                    {
+                                        <span
+                                        class="inline-block size-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                                        <span>Téléchargement…</span>
+                                    }
+                                    else
+                                    {
+                                        <Icon Name="download" Size="14" />
+                                        <span>Télécharger</span>
+                                    }
+                                </button>
+                            </div>
+                        }
+                    </div>
                 </div>
             }
 
-            <div class="d-flex justify-content-between align-items-center border-top pt-3">
-                <div class="d-flex align-items-center gap-3 small text-muted">
-                    <span>
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                             stroke="currentColor" stroke-width="2" class="me-1" style="vertical-align: middle;">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                            <circle cx="12" cy="7" r="4"></circle>
-                        </svg>
-                        @publication.AuteurNom
-                    </span>
+            @* ---------- Actions ---------- *@
+            @if (publication.EstModifiable)
+            {
+                <div class="mt-6.5 flex justify-end border-t border-[#eef1f6] pt-4.5">
+                    <button type="button" @onclick="ConfirmerSuppression"
+                            class="inline-flex items-center gap-2 rounded-lg! border border-red-200 bg-white px-3.5 py-2 text-[13px]! font-semibold text-red-600 transition hover:bg-red-50">
+                        <Icon Name="trash" Size="16" /> Supprimer la publication
+                    </button>
                 </div>
-                <div class="d-flex gap-2">
-                    @if (publication.EstModifiable)
-                    {
-                        <button class="btn btn-sm btn-outline-danger" @onclick="Supprimer">
-                            Supprimer
-                        </button>
-                    }
-                    <a href="/babillard" class="btn btn-sm btn-outline-secondary">← Retour</a>
-                </div>
-            </div>
-        </div>
-    </div>
-}
+            }
+        </article>
+    }
+</div>
+
+<ConfirmModal Show="showConfirmDelete" Title="Supprimer la publication" ConfirmText="Supprimer" Busy="busyDelete"
+              OnConfirm="ExecuterSuppression" OnCancel="AnnulerSuppression">
+    Voulez-vous vraiment supprimer cette publication ? Cette action est irréversible.
+</ConfirmModal>
 
 @code {
     [Parameter] public int Id { get; set; }
 
+    private const string Pill = "inline-block rounded-full px-[12px] py-1 text-[12px] font-semibold whitespace-nowrap";
+    private const string Skel = "animate-pulse rounded-md bg-slate-200";
+
     private PublicationDto? publication;
     private bool loading = true;
     private string? loadError;
+    private bool showConfirmDelete;
+    private bool busyDelete;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    // ✅ État pour le téléchargement
+    private bool downloading;
+    private int? downloadingId;
 
-    private async Task LoadAsync()
+    protected override async Task OnInitializedAsync() => await ChargerDonnees();
+
+    private static string StatutCls(string statut)
+    {
+        var cls = StatutPublication.BadgeClass(statut);
+        if (cls.Contains("success")) return "bg-[#e3f6ec] text-[#1f8f5f]";
+        if (cls.Contains("danger")) return "bg-[#fde8e8] text-[#c93b3b]";
+        if (cls.Contains("warning")) return "bg-[#fff4d9] text-[#a86a00]";
+        return "bg-slate-100 text-slate-600";
+    }
+
+    private async Task ChargerDonnees()
     {
         loading = true;
         loadError = null;
@@ -98,9 +160,9 @@ else if (publication is not null)
         {
             publication = await BabillardApi.GetAsync(Id);
         }
-        catch (ApiException e)
+        catch (Exception ex)
         {
-            loadError = e.Message;
+            loadError = "Erreur lors du chargement : " + ex.Message;
         }
         finally
         {
@@ -108,17 +170,50 @@ else if (publication is not null)
         }
     }
 
-    private async Task Supprimer()
+    /// <summary>
+    /// ✅ Téléchargement via JSInterop (token JWT inclus automatiquement)
+    /// </summary>
+    private async Task Telecharger(PieceJointeDto pj)
     {
+        downloading = true;
+        downloadingId = pj.Id;
+        try
+        {
+            await BabillardApi.TelechargerAsync(publication!.Id, pj.Id, pj.NomFichier);
+            Toast.Success($"« {pj.NomFichier} » téléchargé avec succès.");
+        }
+        catch (Exception ex)
+        {
+            Toast.Warning(ex.Message);
+        }
+        finally
+        {
+            downloading = false;
+            downloadingId = null;
+        }
+    }
+
+    private void ConfirmerSuppression() => showConfirmDelete = true;
+
+    private void AnnulerSuppression() => showConfirmDelete = false;
+
+    private async Task ExecuterSuppression()
+    {
+        busyDelete = true;
         try
         {
             await BabillardApi.SupprimerAsync(Id);
-            Toast.Success("Publication supprimée.");
+            Toast.Success("Publication supprimée avec succès.");
             Nav.NavigateTo("/babillard");
         }
         catch (ApiException e)
         {
             Toast.Warning(e.Message);
+        }
+        finally
+        {
+            busyDelete = false;
+            showConfirmDelete = false;
         }
     }
 }

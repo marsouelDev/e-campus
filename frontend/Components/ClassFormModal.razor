@@ -1,83 +1,127 @@
-@* Modal de création/modification d'une classe *@
-<div class="modal-backdrop fade show"></div>
-<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="d-flex flex-column overflow-hidden">
-                <DataAnnotationsValidator />
+@* Formulaire de création / modification d'une classe (Tailwind) *@
+<div class="fixed inset-0 z-1060 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4"
+     @onclick="() => { if (!Busy) OnCancel.InvokeAsync(); }">
 
-                <div class="modal-header">
-                    <h5 class="modal-title">@(Form.IsEdit ? "Modifier la classe" : "Nouvelle classe")</h5>
-                    <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => OnCancel.InvokeAsync()"
-                            disabled="@Busy">
-                    </button>
+    <div class="flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+         role="dialog" aria-modal="true" aria-labelledby="class-form-title" @onclick:stopPropagation="true">
+
+        <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="flex min-h-0 flex-1 flex-col">
+            <DataAnnotationsValidator />
+
+            @* ---------- En-tête ---------- *@
+            <div class="flex items-center gap-3.5 border-b border-[#e1e6ef] px-5 py-4">
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eef3fb] text-[#2f5496]">
+                    <Icon Name="@(Form.IsEdit ? "edit" : "graduation")" Size="20" />
+                </span>
+                <div class="min-w-0 flex-1">
+                    <div id="class-form-title" class="text-base font-bold leading-tight text-slate-900">
+                        @(Form.IsEdit ? "Modifier la classe" : "Nouvelle classe")
+                    </div>
+                    <div class="mt-0.5 text-xs text-slate-500">
+                        @(Form.IsEdit ? "Mettez à jour les informations de la classe." : "Renseignez les informations de la nouvelle classe.")
+                    </div>
+                </div>
+                <button type="button" aria-label="Fermer" disabled="@Busy"
+                        class="grid size-8 place-items-center rounded-lg! text-slate-500 transition hover:bg-[#eef3fb] hover:text-[#2f5496] disabled:opacity-50"
+                        @onclick="() => OnCancel.InvokeAsync()">
+                    <Icon Name="x" Size="18" />
+                </button>
+            </div>
+
+            @* ---------- Corps ---------- *@
+            <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+
+                <div class="@Section">Identification</div>
+
+                <div class="grid gap-4 sm:grid-cols-12">
+                    <div class="sm:col-span-5">
+                        <label for="c-code" class="@Label">Code <span class="text-red-500">*</span></label>
+                        <InputText id="c-code" class="@Input" placeholder="Ex. L2-INFO" autocomplete="off"
+                                   @bind-Value="Form.Code" />
+                        <ValidationMessage For="() => Form.Code" class="@Err" />
+                    </div>
+                    <div class="sm:col-span-7">
+                        <label for="c-libelle" class="@Label">Libellé <span class="text-red-500">*</span></label>
+                        <InputText id="c-libelle" class="@Input" placeholder="Ex. Licence 2 Informatique"
+                                   autocomplete="off" @bind-Value="Form.Libelle" />
+                        <ValidationMessage For="() => Form.Libelle" class="@Err" />
+                    </div>
                 </div>
 
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="c-code" class="form-label">Code <span class="text-danger">*</span></label>
-                        <InputText id="c-code" class="form-control" placeholder="Ex: L2-INFO" autocomplete="off"
-                                   @bind-Value="Form.Code" />
-                        <ValidationMessage For="() => Form.Code" class="text-danger small" />
-                    </div>
+                <div class="@Section pt-2">Parcours</div>
 
-                    <div class="mb-3">
-                        <label for="c-libelle" class="form-label">Libellé <span class="text-danger">*</span></label>
-                        <InputText id="c-libelle" class="form-control" placeholder="Ex: Licence 2 Informatique"
-                                   autocomplete="off" @bind-Value="Form.Libelle" />
-                        <ValidationMessage For="() => Form.Libelle" class="text-danger small" />
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="c-niveau" class="@Label">Niveau</label>
+                        <InputText id="c-niveau" class="@Input" placeholder="Ex. Licence 2" autocomplete="off"
+                                   @bind-Value="Form.Niveau" />
+                        <ValidationMessage For="() => Form.Niveau" class="@Err" />
                     </div>
-
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-6">
-                            <label for="c-niveau" class="form-label">Niveau</label>
-                            <InputText id="c-niveau" class="form-control" placeholder="Ex: Licence 2"
-                                       @bind-Value="Form.Niveau" />
-                            <ValidationMessage For="() => Form.Niveau" class="text-danger small" />
-                        </div>
-                        <div class="col-md-6">
-                            <label for="c-filiere" class="form-label">Filière</label>
-                            <InputText id="c-filiere" class="form-control" placeholder="Ex: Informatique"
-                                       @bind-Value="Form.Filiere" />
-                            <ValidationMessage For="() => Form.Filiere" class="text-danger small" />
-                        </div>
+                    <div>
+                        <label for="c-filiere" class="@Label">Filière</label>
+                        <InputText id="c-filiere" class="@Input" placeholder="Ex. Informatique" autocomplete="off"
+                                   @bind-Value="Form.Filiere" />
+                        <ValidationMessage For="() => Form.Filiere" class="@Err" />
                     </div>
+                </div>
 
-                    @if (Form.IsEdit)
-                    {
-                        <div class="form-check form-switch">
-                            <InputCheckbox id="c-active" class="form-check-input" @bind-Value="Form.IsActive" />
-                            <label class="form-check-label" for="c-active">Classe active</label>
-                        </div>
+                @if (Form.IsEdit)
+                {
+                    <label for="c-active"
+                           class="flex! cursor-pointer items-center justify-between gap-4 rounded-xl border border-[#e1e6ef] bg-slate-50 px-4 py-3">
+                        <span>
+                            <span class="block text-sm font-semibold text-slate-900">Classe active</span>
+                            <span class="block text-xs text-slate-500">Une classe inactive n'est plus proposée lors de la
+                                création d'un étudiant.</span>
+                            </span>
+
+                            <span class="relative inline-flex shrink-0">
+                                <InputCheckbox id="c-active" class="peer sr-only" @bind-Value="Form.IsActive" />
+                                <span
+                                class="h-6 w-11 rounded-full bg-slate-300 transition-colors peer-checked:bg-[#1f3864]"></span>
+                                <span
+                                class="absolute left-0.75 top-0.75 size-4.5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4.5"></span>
+                            </span>
+                        </label>
                     }
 
                     @if (!string.IsNullOrWhiteSpace(Error))
                     {
-                        <div class="alert alert-danger py-2 mt-3 mb-0" role="alert">@Error</div>
+                        <div class="flex items-start gap-2.5 rounded-lg bg-red-50 px-3.5 py-3 text-[13px] leading-snug text-red-700"
+                             role="alert">
+                            <span class="mt-0.5 shrink-0">
+                                <Icon Name="x-circle" Size="16" />
+                            </span>
+                            <span>@Error</span>
+                        </div>
                     }
                 </div>
 
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync()"
-                            disabled="@Busy">
+                @* ---------- Pied ---------- *@
+                <div
+                    class="flex flex-col-reverse gap-2 border-t border-[#e1e6ef] bg-slate-50 px-5 py-3.5 sm:flex-row sm:justify-end">
+                    <button type="button" disabled="@Busy" @onclick="() => OnCancel.InvokeAsync()"
+                            class="rounded-lg! border border-[#e1e6ef] bg-white px-4 py-2.5 text-sm! font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60">
                         Annuler
                     </button>
-                    <button type="submit" class="btn btn-primary" disabled="@Busy">
+                    <button type="submit" disabled="@Busy"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg! bg-[#1f3864] px-4 py-2.5 text-sm! font-semibold text-white transition hover:bg-[#2a4a85] disabled:cursor-not-allowed disabled:opacity-60">
                         @if (Busy)
                         {
-                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            <span class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                                  aria-hidden="true"></span>
                             <span>Enregistrement…</span>
                         }
                         else
                         {
-                            @(Form.IsEdit ? "Enregistrer" : "Créer")
+                            <Icon Name="check-circle" Size="16" />
+                            <span>@(Form.IsEdit ? "Enregistrer" : "Créer")</span>
                         }
                     </button>
                 </div>
             </EditForm>
         </div>
     </div>
-</div>
 
 @code {
     [Parameter, EditorRequired] public ClassForm Form { get; set; } = default!;
@@ -85,6 +129,19 @@
     [Parameter] public string? Error { get; set; }
     [Parameter] public EventCallback OnSave { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
+
+    // Le "!" force la règle : Bootstrap (hors layer) écrase sinon Tailwind.
+    private const string Section =
+        "flex items-center gap-3 text-[11px] font-bold uppercase leading-none tracking-widest text-slate-500 " +
+        "after:h-px after:flex-1 after:bg-[#e1e6ef]";
+    private const string Label = "mb-1.5 block! text-[13px] font-semibold text-slate-900";
+    private const string Err = "mt-1 block text-xs text-red-600";
+    private const string Input =
+        "h-10 w-full rounded-lg! border border-[#e1e6ef] bg-white px-3 text-sm! text-slate-900 " +
+        "placeholder:text-slate-400 transition outline-none! " +
+        "focus:border-[#2f5496] focus:ring-4 focus:ring-[#2f5496]/15 " +
+        "disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 " +
+        "[&.invalid]:border-red-500";
 
     private Task SubmitAsync() => OnSave.InvokeAsync();
 }

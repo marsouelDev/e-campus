@@ -3,10 +3,13 @@ namespace Frontend.Models;
 public static class Roles
 {
     public const string Admin = "Admin";
-    public const string Responsable = "Responsable";
+    public const string Responsable = "ResponsableAcademique";
     public const string Enseignant = "Enseignant";
     public const string Etudiant = "Etudiant";
     public const string Parent = "Parent";
+
+    // Pour les attributs Roles="..." de AuthorizeView / RoleGuard
+    public const string AdminOnlyCsv = $"{Admin},{Responsable}";
 
     public static readonly string[] All = [Admin, Responsable, Enseignant, Etudiant, Parent];
 

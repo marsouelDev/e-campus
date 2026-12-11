@@ -1,0 +1,212 @@
+@page "/profile"
+@inject UserService UserApi
+@inject AuthSession Session
+@inject ToastService Toast
+
+<PageTitle>Mon Profil · e-Campus</PageTitle>
+
+@if (loading)
+{
+    <div class="flex h-64 items-center justify-center">
+        <div class="size-8 animate-spin rounded-full border-4 border-[#2f5496] border-t-transparent"></div>
+    </div>
+}
+else if (user is null)
+{
+    <div class="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-red-700">
+        Impossible de charger vos informations. Veuillez vous reconnecter.
+    </div>
+}
+else
+{
+    <div class="space-y-6">
+        @* ---------- En-tête ---------- *@
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">Mon Profil</h1>
+                <p class="text-sm text-slate-500">Consultez vos informations personnelles.</p>
+            </div>
+            <button @onclick="() => showPasswordModal = true"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1f3864] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2a4a85]">
+                <Icon Name="key" Size="16" />
+                Changer le mot de passe
+            </button>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-3">
+            
+            @* ---------- Carte Identité (Gauche) ---------- *@
+            <div class="lg:col-span-1">
+                <div class="rounded-xl border border-[#e1e6ef] bg-white p-6 shadow-sm">
+                    <div class="flex flex-col items-center text-center">
+                        <div
+                            class="mb-4 flex size-24 items-center justify-center rounded-full bg-[#eef3fb] text-3xl font-bold text-[#2f5496]">
+                            @GetInitials(user.FullName)
+                        </div>
+                        
+                        <h2 class="text-xl font-bold text-slate-900">@user.FullName</h2>
+                        <span
+                            class="mt-2 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold @GetRoleBadgeClass(user.Role)">
+                            @Roles.Label(user.Role)
+                        </span>
+
+                        @if (!string.IsNullOrEmpty(user.Matricule))
+                        {
+                            <div class="mt-4 w-full rounded-lg bg-slate-50 p-3 text-center">
+                                <div class="text-xs text-slate-500">Matricule</div>
+                                <div class="font-mono text-sm font-bold text-slate-900">@user.Matricule</div>
+                            </div>
+                        }
+
+                        <div class="mt-6 w-full space-y-3 text-left">
+                            <div class="flex items-center gap-3 text-sm text-slate-600">
+                                <Icon Name="mail" Size="18" Class="text-slate-400" />
+                                <span class="truncate">@user.Email</span>
+                            </div>
+                            @if (!string.IsNullOrEmpty(user.Phone))
+                            {
+                                <div class="flex items-center gap-3 text-sm text-slate-600">
+                                    <Icon Name="phone" Size="18" Class="text-slate-400" />
+                                    <span>@user.Phone</span>
+                                </div>
+                            }
+                            <div class="flex items-center gap-3 text-sm text-slate-600">
+                                <Icon Name="@(user.IsActive ? "check-circle" : "x-circle")" Size="18"
+                                      Class="@(user.IsActive ? "text-green-500" : "text-red-500")" />
+                                <span>Compte @(user.IsActive ? "actif" : "désactivé")</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* ---------- Détails Spécifiques (Droite) ---------- *@
+            <div class="lg:col-span-2 space-y-6">
+                
+                <div class="rounded-xl border border-[#e1e6ef] bg-white p-6 shadow-sm">
+                    <h3 class="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
+                        <Icon Name="briefcase" Size="20" Class="text-[#2f5496]" />
+                        Informations @(user.Role == Roles.Etudiant ? "académiques" : "professionnelles")
+                    </h3>
+                    
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        @if (user.Role == Roles.Etudiant)
+                        {
+                            <div class="rounded-lg bg-slate-50 p-3">
+                                <div class="text-xs font-medium text-slate-500">Date de naissance</div>
+                                <div class="mt-1 text-sm font-semibold text-slate-900">@(user.BirthDate ?? "Non renseignée")
+                                </div>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 p-3">
+                                <div class="text-xs font-medium text-slate-500">Classe actuelle</div>
+                                <div class="mt-1 text-sm font-semibold text-slate-900">@(user.ClasseLibelle ?? "Non affecté")
+                                </div>
+                            </div>
+                        }
+                        else if (user.Role == Roles.Enseignant)
+                        {
+                            <div class="rounded-lg bg-slate-50 p-3 sm:col-span-2">
+                                <div class="text-xs font-medium text-slate-500">Spécialité / Matière</div>
+                                <div class="mt-1 text-sm font-semibold text-slate-900">@(user.Speciality ?? "Non renseignée")
+                                </div>
+                            </div>
+                        }
+                        else if (user.Role == Roles.Responsable)
+                        {
+                            <div class="rounded-lg bg-slate-50 p-3 sm:col-span-2">
+                                <div class="text-xs font-medium text-slate-500">Département</div>
+                                <div class="mt-1 text-sm font-semibold text-slate-900">@(user.Department ?? "Non renseigné")
+                                </div>
+                            </div>
+                        }
+                        else if (user.Role == Roles.Parent)
+                        {
+                            <div class="rounded-lg bg-slate-50 p-3">
+                                <div class="text-xs font-medium text-slate-500">Profession</div>
+                                <div class="mt-1 text-sm font-semibold text-slate-900">@(user.Profession ?? "Non renseignée")
+                                </div>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 p-3">
+                                <div class="text-xs font-medium text-slate-500">Adresse</div>
+                                <div class="mt-1 text-sm font-semibold text-slate-900">@(user.Address ?? "Non renseignée")</div>
+                            </div>
+                        }
+                        else if (user.Role == Roles.Admin)
+                        {
+                            <div class="sm:col-span-2 rounded-lg bg-blue-50 p-4 text-sm text-blue-800 italic">
+                                Vous avez un accès complet à la plateforme en tant qu'administrateur.
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                @* Sécurité *@
+                <div class="rounded-xl border border-[#e1e6ef] bg-white p-6 shadow-sm">
+                    <h3 class="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
+                        <Icon Name="shield" Size="20" Class="text-[#2f5496]" />
+                        Sécurité
+                    </h3>
+                    <div class="rounded-lg bg-amber-50 p-4 text-sm text-amber-800">
+                        <div class="flex items-start gap-3">
+                            <Icon Name="alert-triangle" Size="20" Class="mt-0.5 shrink-0" />
+                            <div>
+                                <p class="font-semibold">État du mot de passe</p>
+                                <p class="mt-1 text-amber-700">
+                                    @(user.MustChangePassword
+                                        ? "Vous utilisez encore le mot de passe par défaut. Il est fortement recommandé de le changer."
+                                        : "Votre mot de passe a été modifié. Votre compte est sécurisé.")
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (showPasswordModal)
+{
+    <ChangePasswordModal OnClose="() => showPasswordModal = false" />
+}
+
+@code {
+    private UserResponse? user;
+    private bool loading = true;
+    private bool showPasswordModal = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.User != null)
+        {
+            try
+            {
+                user = await UserApi.GetAsync(Session.User.Id);
+            }
+            catch
+            {
+                Toast.Warning("Impossible de charger le profil.");
+            }
+        }
+        loading = false;
+    }
+
+    private string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+            : parts[0][0].ToString().ToUpperInvariant();
+    }
+
+    private string GetRoleBadgeClass(string role) => role switch
+    {
+        Roles.Admin => "bg-red-100 text-red-700",
+        Roles.Responsable => "bg-purple-100 text-purple-700",
+        Roles.Enseignant => "bg-blue-100 text-blue-700",
+        Roles.Etudiant => "bg-green-100 text-green-700",
+        Roles.Parent => "bg-amber-100 text-amber-700",
+        _ => "bg-slate-100 text-slate-700"
+    };
+}

@@ -1,259 +1,269 @@
-@* Formulaire de création / modification d'un utilisateur *@
-<div class="modal-backdrop fade show"></div>
-<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-        <div class="modal-content border-0 shadow">
-            <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="d-flex flex-column overflow-hidden">
-                <DataAnnotationsValidator />
+@* Formulaire de création / modification d'un utilisateur (Tailwind) *@
+<div class="fixed inset-0 z-1060 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4"
+     @onclick="() => { if (!Busy) OnCancel.InvokeAsync(); }">
 
-                <div class="modal-header">
-                    <h5 class="modal-title">@(Form.IsEdit ? "Modifier l'utilisateur" : "Créer un utilisateur")</h5>
-                    <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => OnCancel.InvokeAsync()"
-                            disabled="@Busy"></button>
+    <div class="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+         role="dialog" aria-modal="true" aria-labelledby="form-title" @onclick:stopPropagation="true">
+
+        <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="flex min-h-0 flex-1 flex-col">
+            <DataAnnotationsValidator />
+
+            @* ---------- En-tête ---------- *@
+            <div class="flex items-center gap-3.5 border-b border-[#e1e6ef] px-5 py-4">
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eef3fb] text-[#2f5496]">
+                    <Icon Name="@(Form.IsEdit ? "edit" : "user-plus")" Size="20" />
+                </span>
+                <div class="min-w-0 flex-1">
+                    <div id="form-title" class="text-base font-bold leading-tight text-slate-900">
+                        @(Form.IsEdit ? "Modifier l'utilisateur" : "Créer un utilisateur")
+                    </div>
+                    <div class="mt-0.5 text-xs text-slate-500">
+                        @(Form.IsEdit ? "Mettez à jour les informations du compte." : "Renseignez les informations du nouveau compte.")
+                    </div>
+                </div>
+                <button type="button" aria-label="Fermer" disabled="@Busy"
+                        class="grid size-8 place-items-center rounded-lg! text-slate-500 transition hover:bg-[#eef3fb] hover:text-[#2f5496] disabled:opacity-50"
+                        @onclick="() => OnCancel.InvokeAsync()">
+                    <Icon Name="x" Size="18" />
+                </button>
+            </div>
+
+            @* ---------- Corps ---------- *@
+            <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+
+                <div class="@Section">Informations générales</div>
+
+                <div>
+                    <label for="u-name" class="@Label">Nom complet <span class="text-red-500">*</span></label>
+                    <InputText id="u-name" class="@Input" placeholder="Ex. Jean Dupont" autocomplete="off"
+                               @bind-Value="Form.FullName" />
+                    <ValidationMessage For="() => Form.FullName" class="@Err" />
                 </div>
 
-                <div class="modal-body">
-                    <h6 class="text-uppercase text-muted small fw-semibold mb-3">Informations générales</h6>
-
-                    <div class="mb-3">
-                        <label for="u-name" class="form-label">Nom complet <span class="text-danger">*</span></label>
-                        <InputText id="u-name" class="form-control" placeholder="Ex. Jean Dupont" autocomplete="off"
-                                   @bind-Value="Form.FullName" />
-                        <ValidationMessage For="() => Form.FullName" class="text-danger small" />
+                <div class="grid gap-4 sm:grid-cols-12">
+                    <div class="sm:col-span-7">
+                        <label for="u-email" class="@Label">Email <span class="text-red-500">*</span></label>
+                        <InputText id="u-email" class="@Input" placeholder="nom@exemple.com" autocomplete="off"
+                                   @bind-Value="Form.Email" disabled="@Form.IsEdit" />
+                        <ValidationMessage For="() => Form.Email" class="@Err" />
                     </div>
-
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-7">
-                            <label for="u-email" class="form-label">Email <span class="text-danger">*</span></label>
-                            <InputText id="u-email" class="form-control" placeholder="nom@exemple.com"
-                                       autocomplete="off" @bind-Value="Form.Email" disabled="@Form.IsEdit" />
-                            <ValidationMessage For="() => Form.Email" class="text-danger small" />
-                        </div>
-                        <div class="col-md-5">
-                            <label for="u-role" class="form-label">Rôle <span class="text-danger">*</span></label>
-                            <InputSelect id="u-role" class="form-select" @bind-Value="Form.Role"
-                                         disabled="@Form.IsEdit">
-                                @foreach (var r in AllowedRoles)
-                                {
-                                    <option value="@r">@Roles.Label(r)</option>
-                                }
-                            </InputSelect>
-                            <ValidationMessage For="() => Form.Role" class="text-danger small" />
-                        </div>
+                    <div class="sm:col-span-5">
+                        <label for="u-role" class="@Label">Rôle <span class="text-red-500">*</span></label>
+                        <InputSelect id="u-role" class="@Input" @bind-Value="Form.Role" disabled="@Form.IsEdit">
+                            @foreach (var r in AllowedRoles)
+                            {
+                                <option value="@r">@Roles.Label(r)</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => Form.Role" class="@Err" />
                     </div>
+                </div>
 
-                    <div class="mb-4">
-                        <label for="u-phone" class="form-label">
-                            Téléphone <span class="text-muted small">(facultatif)</span>
-                        </label>
-                        <InputText id="u-phone" class="form-control" placeholder="Ex. 6 12 34 56 78" autocomplete="off"
-                                   @bind-Value="Form.Phone" />
-                        <ValidationMessage For="() => Form.Phone" class="text-danger small" />
-                    </div>
+                <div>
+                    <label for="u-phone" class="@Label">
+                        Téléphone <span class="text-xs font-normal text-slate-400">(facultatif)</span>
+                    </label>
+                    <InputText id="u-phone" class="@Input" placeholder="Ex. 6 12 34 56 78" autocomplete="off"
+                               @bind-Value="Form.Phone" />
+                    <ValidationMessage For="() => Form.Phone" class="@Err" />
+                </div>
 
-                    <hr class="text-muted" />
+                <div class="@Section pt-2">Informations @(Roles.Label(Form.Role).ToLowerInvariant())</div>
 
-                    <h6 class="text-uppercase text-muted small fw-semibold mb-3">
-                        Informations @(Roles.Label(Form.Role).ToLowerInvariant())
-                    </h6>
-
-                    @switch (Form.Role)
-                    {
-                        case Roles.Etudiant:
-                            <div class="row g-3 mb-3">
-                                <div class="col-md-6">
-                                    <label for="u-birth" class="form-label">Date de naissance</label>
-                                    <InputDate TValue="DateOnly?" id="u-birth" class="form-control"
-                                               @bind-Value="Form.BirthDate" />
-                                    <ValidationMessage For="() => Form.BirthDate" class="text-danger small" />
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="u-class" class="form-label">Classe</label>
-                                    <InputSelect id="u-class" class="form-select" @bind-Value="Form.ClasseId">
-                                        <option value="">— Sélectionner une classe —</option>
-                                        @foreach (var c in Classes)
-                                        {
-                                            <option value="@c.Id">@c.Code — @c.Libelle</option>
-                                        }
-                                    </InputSelect>
-                                    @if (Classes.Count == 0)
-                                    {
-                                        <div class="text-warning small mt-1">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
-                                                 fill="none" stroke="#ffc107" stroke-width="2" stroke-linecap="round"
-                                                 stroke-linejoin="round" class="me-1" style="vertical-align: middle;">
-                                                <path
-                                                d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                                                <line x1="12" y1="9" x2="12" y2="13" />
-                                                <line x1="12" y1="17" x2="12.01" y2="17" />
-                                            </svg>
-                                            Aucune classe disponible. Créez d'abord une classe dans la page « Classes ».
-                                        </div>
-                                    }
-                                </div>
+                @switch (Form.Role)
+                {
+                    case Roles.Etudiant:
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="u-birth" class="@Label">Date de naissance</label>
+                                <InputDate TValue="DateOnly?" id="u-birth" class="@Input" @bind-Value="Form.BirthDate" />
+                                <ValidationMessage For="() => Form.BirthDate" class="@Err" />
                             </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Parents / tuteurs</label>
-
-                                @if (Parents.Count == 0)
+                            <div>
+                                <label for="u-class" class="@Label">Classe</label>
+                                <InputSelect id="u-class" class="@Input" @bind-Value="Form.ClasseId">
+                                    <option value="">— Sélectionner une classe —</option>
+                                    @foreach (var c in Classes)
+                                    {
+                                        <option value="@c.Id">@c.Code — @c.Libelle</option>
+                                    }
+                                </InputSelect>
+                                @if (Classes.Count == 0)
                                 {
-                                    <div class="text-muted small">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
-                                             fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                             stroke-linejoin="round" class="me-1" style="vertical-align: middle;">
-                                            <circle cx="12" cy="12" r="10" />
-                                            <line x1="12" y1="8" x2="12" y2="12" />
-                                            <line x1="12" y1="16" x2="12.01" y2="16" />
-                                        </svg>
-                                        Aucun parent enregistré : créez d'abord un compte Parent.
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="input-group input-group-sm mb-2">
-                                        <span class="input-group-text">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                                 fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                 stroke-linejoin="round">
-                                                <circle cx="11" cy="11" r="8" />
-                                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                                            </svg>
+                                    <div class="mt-1.5 flex items-start gap-1.5 text-xs text-amber-700">
+                                        <span class="mt-0.5">
+                                            <Icon Name="alert" Size="14" />
                                         </span>
-                                        <input class="form-control" placeholder="Rechercher un parent…" @bind="parentSearch"
-                                               @bind:event="oninput" />
-                                    </div>
-
-                                    @if (Form.ParentIds.Count > 0)
-                                    {
-                                        <div class="d-flex flex-wrap gap-1 mb-2 p-2 bg-light border rounded">
-                                            @foreach (var pid in Form.ParentIds)
-                                            {
-                                                var parent = Parents.FirstOrDefault(p => p.Id == pid);
-                                                if (parent is not null)
-                                                {
-                                                    <span class="badge text-bg-primary d-inline-flex align-items-center gap-1 py-1 px-2">
-                                                        @parent.FullName
-                                                        <button type="button" class="btn-close btn-close-white" style="font-size: 0.6rem;"
-                                                                @onclick="() => RemoveParent(pid)" aria-label="Retirer"></button>
-                                                    </span>
-                                                }
-                                            }
-                                            <button type="button" class="btn btn-link btn-sm text-danger p-0 ms-2"
-                                                    @onclick="ClearParents">
-                                                Tout effacer
-                                            </button>
-                                        </div>
-                                    }
-
-                                    <select class="form-select form-select-sm" @onchange="AddParentFromSelect">
-                                        <option value="">— Ajouter un parent —</option>
-                                        @foreach (var p in FilteredAvailableParents())
-                                        {
-                                            <option value="@p.Id">@p.FullName (@p.Email)</option>
-                                        }
-                                    </select>
-
-                                    <div class="text-muted small mt-1">
-                                        @Form.ParentIds.Count parent(s) sélectionné(s) sur @Parents.Count disponible(s)
+                                        <span>Aucune classe disponible. Créez d'abord une classe dans la page « Classes ».</span>
                                     </div>
                                 }
                             </div>
-                            break;
-
-                        case Roles.Enseignant:
-                            <div class="mb-3">
-                                <label for="u-spec" class="form-label">Spécialité</label>
-                                <InputText id="u-spec" class="form-control" placeholder="Ex. Mathématiques"
-                                           @bind-Value="Form.Speciality" />
-                                <ValidationMessage For="() => Form.Speciality" class="text-danger small" />
-                            </div>
-                            break;
-
-                        case Roles.Responsable:
-                            <div class="mb-3">
-                                <label for="u-dept" class="form-label">Département</label>
-                                <InputText id="u-dept" class="form-control" placeholder="Ex. Scolarité"
-                                           @bind-Value="Form.Department" />
-                                <ValidationMessage For="() => Form.Department" class="text-danger small" />
-                            </div>
-                            break;
-
-                        case Roles.Parent:
-                            <div class="row g-3 mb-3">
-                                <div class="col-md-6">
-                                    <label for="u-job" class="form-label">Profession</label>
-                                    <InputText id="u-job" class="form-control" @bind-Value="Form.Profession" />
-                                    <ValidationMessage For="() => Form.Profession" class="text-danger small" />
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="u-addr" class="form-label">Adresse</label>
-                                    <InputText id="u-addr" class="form-control" @bind-Value="Form.Address" />
-                                    <ValidationMessage For="() => Form.Address" class="text-danger small" />
-                                </div>
-                            </div>
-                            break;
-                    }
-
-                    @if (Form.IsEdit)
-                    {
-                        <hr class="text-muted" />
-                        <div class="form-check form-switch">
-                            <InputCheckbox id="u-active" class="form-check-input" @bind-Value="Form.IsActive" />
-                            <label class="form-check-label" for="u-active">Compte actif</label>
                         </div>
-                    }
-                    else
-                    {
-                        <div class="alert alert-info py-2 small mt-3 mb-0" role="note">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                                 class="me-1" style="vertical-align: middle;">
-                                <circle cx="12" cy="12" r="10" />
-                                <line x1="12" y1="16" x2="12" y2="12" />
-                                <line x1="12" y1="8" x2="12.01" y2="8" />
-                            </svg>
-                            Un mot de passe par défaut sera envoyé par email. L'utilisateur devra le changer à sa
-                            première connexion.
+
+                        <div>
+                            <label class="@Label">Parents / tuteurs</label>
+
+                            @if (Parents.Count == 0)
+                            {
+                                <div class="flex items-start gap-1.5 text-xs text-slate-500">
+                                    <span class="mt-0.5">
+                                        <Icon Name="info" Size="14" />
+                                    </span>
+                                    <span>Aucun parent enregistré : créez d'abord un compte Parent.</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div
+                                    class="mb-2 flex h-10 items-center gap-2 rounded-lg border border-[#e1e6ef] bg-slate-50 px-3 text-slate-400 focus-within:border-[#2f5496] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#2f5496]/15">
+                                    <Icon Name="search" Size="16" />
+                                    <input
+                                    class="min-w-0 flex-1 bg-transparent text-sm! text-slate-900 outline-none! placeholder:text-slate-400"
+                                    placeholder="Rechercher un parent…" @bind="parentSearch" @bind:event="oninput" />
+                                </div>
+
+                                @if (Form.ParentIds.Count > 0)
+                                {
+                                    <div
+                                        class="mb-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-dashed border-[#e1e6ef] bg-slate-50 p-2">
+                                        @foreach (var pid in Form.ParentIds.ToList())
+                                        {
+                                            var parent = Parents.FirstOrDefault(p => p.Id == pid);
+                                            if (parent is not null)
+                                            {
+                                                <span
+                                                    class="inline-flex items-center gap-1 rounded-full bg-[#eef3fb] py-1 pl-3 pr-1.5 text-xs font-semibold text-[#2f5496]">
+                                                    @parent.FullName
+                                                    <button type="button" aria-label="Retirer @parent.FullName"
+                                                            class="grid size-5 place-items-center rounded-full! transition hover:bg-[#2f5496]/15"
+                                                            @onclick="() => RemoveParent(pid)">
+                                                        <Icon Name="x" Size="12" />
+                                                    </button>
+                                                </span>
+                                            }
+                                        }
+                                        <button type="button" class="ml-auto text-xs! font-semibold text-red-600 hover:underline"
+                                                @onclick="ClearParents">
+                                            Tout effacer
+                                        </button>
+                                    </div>
+                                }
+
+                                <select class="@Input" @onchange="AddParentFromSelect">
+                                    <option value="">— Ajouter un parent —</option>
+                                    @foreach (var p in FilteredAvailableParents())
+                                    {
+                                        <option value="@p.Id">@p.FullName (@p.Email)</option>
+                                    }
+                                </select>
+
+                                <div class="mt-1.5 text-xs text-slate-500">
+                                    @Form.ParentIds.Count parent(s) sélectionné(s) sur @Parents.Count disponible(s)
+                                </div>
+                            }
+                        </div>
+                        break;
+
+                    case Roles.Enseignant:
+                        <div>
+                            <label for="u-spec" class="@Label">Spécialité</label>
+                            <InputText id="u-spec" class="@Input" placeholder="Ex. Mathématiques"
+                                       @bind-Value="Form.Speciality" />
+                            <ValidationMessage For="() => Form.Speciality" class="@Err" />
+                        </div>
+                        break;
+
+                    case Roles.Responsable:
+                        <div>
+                            <label for="u-dept" class="@Label">Département</label>
+                            <InputText id="u-dept" class="@Input" placeholder="Ex. Scolarité" @bind-Value="Form.Department" />
+                            <ValidationMessage For="() => Form.Department" class="@Err" />
+                        </div>
+                        break;
+
+                    case Roles.Parent:
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="u-job" class="@Label">Profession</label>
+                                <InputText id="u-job" class="@Input" @bind-Value="Form.Profession" />
+                                <ValidationMessage For="() => Form.Profession" class="@Err" />
+                            </div>
+                            <div>
+                                <label for="u-addr" class="@Label">Adresse</label>
+                                <InputText id="u-addr" class="@Input" @bind-Value="Form.Address" />
+                                <ValidationMessage For="() => Form.Address" class="@Err" />
+                            </div>
+                        </div>
+                        break;
+                }
+
+                @if (Form.IsEdit)
+                {
+                    <label for="u-active"
+                           class="flex! cursor-pointer items-center justify-between gap-4 rounded-xl border border-[#e1e6ef] bg-slate-50 px-4 py-3">
+                        <span>
+                            <span class="block text-sm font-semibold text-slate-900">Compte actif</span>
+                            <span class="block text-xs text-slate-500">Un compte désactivé ne peut plus se connecter.</span>
+                        </span>
+
+                        <span class="relative inline-flex shrink-0">
+                            <InputCheckbox id="u-active" class="peer sr-only" @bind-Value="Form.IsActive" />
+                            <span
+                            class="h-6 w-11 rounded-full bg-slate-300 transition-colors peer-checked:bg-[#1f3864]"></span>
+                            <span
+                            class="absolute left-0.75 top-0.75 size-4.5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4.5"></span>
+                        </span>
+                    </label>
+                }
+                else
+                {
+                    <div class="flex items-start gap-2.5 rounded-lg bg-[#eef3fb] px-3.5 py-3 text-[13px] leading-snug text-blue-800"
+                         role="note">
+                        <span class="mt-0.5 shrink-0">
+                            <Icon Name="info" Size="16" />
+                        </span>
+                        <span>Un mot de passe par défaut sera envoyé par email. L'utilisateur devra le changer à sa première
+                            connexion.</span>
                         </div>
                     }
 
                     @if (!string.IsNullOrWhiteSpace(Error))
                     {
-                        <div class="alert alert-danger py-2 mt-3 mb-0" role="alert">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                                 class="me-1" style="vertical-align: middle;">
-                                <circle cx="12" cy="12" r="10" />
-                                <line x1="15" y1="9" x2="9" y2="15" />
-                                <line x1="9" y1="9" x2="15" y2="15" />
-                            </svg>
-                            @Error
+                        <div class="flex items-start gap-2.5 rounded-lg bg-red-50 px-3.5 py-3 text-[13px] leading-snug text-red-700"
+                             role="alert">
+                            <span class="mt-0.5 shrink-0">
+                                <Icon Name="x-circle" Size="16" />
+                            </span>
+                            <span>@Error</span>
                         </div>
                     }
                 </div>
 
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync()"
-                            disabled="@Busy">
+                @* ---------- Pied ---------- *@
+                <div
+                    class="flex flex-col-reverse gap-2 border-t border-[#e1e6ef] bg-slate-50 px-5 py-3.5 sm:flex-row sm:justify-end">
+                    <button type="button" disabled="@Busy" @onclick="() => OnCancel.InvokeAsync()"
+                            class="rounded-lg! border border-[#e1e6ef] bg-white px-4 py-2.5 text-sm! font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60">
                         Annuler
                     </button>
-                    <button type="submit" class="btn btn-primary" disabled="@Busy">
+                    <button type="submit" disabled="@Busy"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg! bg-[#1f3864] px-4 py-2.5 text-sm! font-semibold text-white transition hover:bg-[#2a4a85] disabled:cursor-not-allowed disabled:opacity-60">
                         @if (Busy)
                         {
-                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            <span class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                                  aria-hidden="true"></span>
                             <span>Enregistrement…</span>
                         }
                         else
                         {
-                            @(Form.IsEdit ? "Enregistrer" : "Créer et envoyer les identifiants")
+                            <Icon Name="@(Form.IsEdit ? "check-circle" : "user-plus")" Size="16" />
+                            <span>@(Form.IsEdit ? "Enregistrer" : "Créer et envoyer les identifiants")</span>
                         }
                     </button>
                 </div>
             </EditForm>
         </div>
     </div>
-</div>
 
 @code {
     [Parameter, EditorRequired] public UserForm Form { get; set; } = default!;
@@ -264,6 +274,19 @@
     [Parameter] public string? Error { get; set; }
     [Parameter] public EventCallback OnSave { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
+
+    // Le "!" force la règle : Bootstrap (hors layer) écrase sinon Tailwind.
+    private const string Section =
+        "flex items-center gap-3 text-[11px] font-bold uppercase leading-none tracking-widest text-slate-500 " +
+        "after:h-px after:flex-1 after:bg-[#e1e6ef]";
+    private const string Label = "mb-1.5 block! text-[13px] font-semibold text-slate-900";
+    private const string Err = "mt-1 block text-xs text-red-600";
+    private const string Input =
+        "h-10 w-full rounded-lg! border border-[#e1e6ef] bg-white px-3 text-sm! text-slate-900 " +
+        "placeholder:text-slate-400 transition outline-none! " +
+        "focus:border-[#2f5496] focus:ring-4 focus:ring-[#2f5496]/15 " +
+        "disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 " +
+        "[&.invalid]:border-red-500";
 
     private string parentSearch = "";
 
@@ -283,26 +306,14 @@
 
     private void AddParentFromSelect(ChangeEventArgs e)
     {
-        if (e.Value is string val && int.TryParse(val, out var id))
+        if (e.Value is string val && int.TryParse(val, out var id) && !Form.ParentIds.Contains(id))
         {
-            if (!Form.ParentIds.Contains(id))
-            {
-                Form.ParentIds.Add(id);
-                parentSearch = "";
-                StateHasChanged();
-            }
+            Form.ParentIds.Add(id);
+            parentSearch = "";
         }
     }
 
-    private void RemoveParent(int id)
-    {
-        Form.ParentIds.Remove(id);
-        StateHasChanged();
-    }
+    private void RemoveParent(int id) => Form.ParentIds.Remove(id);
 
-    private void ClearParents()
-    {
-        Form.ParentIds.Clear();
-        StateHasChanged();
-    }
+    private void ClearParents() => Form.ParentIds.Clear();
 }

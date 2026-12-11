@@ -1,0 +1,13 @@
+/* ===== Page Classes ===== */
+.cell-code {
+  font-weight: 700;
+  color: var(--c-primary);
+}
+
+.pill-neutral {
+  min-width: 28px;
+  text-align: center;
+  background: #f3f5f9;
+  border: 1px solid var(--c-border);
+  color: var(--c-text);
+}

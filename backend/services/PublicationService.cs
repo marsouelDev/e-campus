@@ -21,16 +21,12 @@ public class PublicationService
         "application/msword",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     ];
-    private const long TailleMax = 10 * 1024 * 1024; // 10 Mo
+    private const long TailleMax = 10 * 1024 * 1024;
 
-    // Rôles autorisés à publier (CDC §5.1, CU-B04)
     private static readonly string[] RolesAuteurAutorises =
     [
-        Roles.Admin,
-        Roles.Enseignant,
-        Roles.Responsable
+        Roles.Admin, Roles.Enseignant, Roles.Responsable
     ];
-
     public PublicationService(
         ApplicationDbContext db,
         IStockageFichiers stockage,
@@ -44,92 +40,91 @@ public class PublicationService
         _httpContext = httpContext;
         _config = config;
     }
-
     private int CurrentUserId =>
         int.Parse(_httpContext.HttpContext!.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     private string CurrentUserRole =>
         _httpContext.HttpContext!.User.FindFirstValue(ClaimTypes.Role)!;
 
-    // --- Propriétés de rôle (CDC §3.1) ---
     private bool EstAdmin => CurrentUserRole == Roles.Admin;
     private bool EstEnseignant => CurrentUserRole == Roles.Enseignant;
     private bool EstResponsable => CurrentUserRole == Roles.Responsable;
+    private bool EstEtudiant => CurrentUserRole == Roles.Etudiant;
+    private bool EstParent => CurrentUserRole == Roles.Parent;
 
-    /// <summary>
-    /// Vérifie si l'utilisateur actuel a le droit de publier.
-    /// Seuls Admin, Enseignant et Responsable peuvent créer des publications (CDC §5.1).
-    /// </summary>
     private bool PeutPublier => RolesAuteurAutorises.Contains(CurrentUserRole);
 
-    /// <summary>
-    /// Vérifie si l'utilisateur peut cibler une classe/enseignement/matière donnée.
-    /// - Admin : tout cibler
-    /// - Responsable : toutes les classes/matières/enseignements de l'établissement
-    /// - Enseignant : uniquement ses propres classes/enseignements (RG-B08, BC-05)
-    /// </summary>
+    private IQueryable<Publication> FiltrerSelonProfil(IQueryable<Publication> query)
+    {
+        var userId = CurrentUserId;
+
+        if (EstAdmin || EstResponsable)
+            return query.Where(p => p.Statut == StatutPublication.Publiee);
+
+        if (EstEnseignant)
+            return query.Where(p => p.Statut == StatutPublication.Publiee
+                && p.Ciblages.Any(c =>
+                    (c.Type == TypeCible.Profil && c.CibleId == Roles.Enseignant) ||
+                    (c.Type == TypeCible.Classe) ||
+                    (c.Type == TypeCible.Enseignement) ||
+                    (c.Type == TypeCible.Matiere)));
+
+        if (EstEtudiant)
+        {
+            var etudiantClasseId = _db.StudentProfiles
+                .Where(s => s.UserId == userId)
+                .Select(s => s.ClasseId)
+                .FirstOrDefault();
+            var classeIdStr = etudiantClasseId?.ToString() ?? "";
+
+            return query.Where(p => p.Statut == StatutPublication.Publiee
+                && p.Ciblages.Any(c =>
+                    (c.Type == TypeCible.Profil && c.CibleId == Roles.Etudiant) ||
+                    (c.Type == TypeCible.Classe && c.CibleId == classeIdStr)));
+        }
+
+        if (EstParent)
+            return query.Where(p => p.Statut == StatutPublication.Publiee
+                && p.Ciblages.Any(c => c.Type == TypeCible.Profil && c.CibleId == Roles.Parent));
+
+        return query.Where(p => false);
+    }
+
     private async Task<bool> PeutCiblerAsync(TypeCible type, string cibleId, CancellationToken ct)
     {
-        // Admin peut tout cibler
-        if (EstAdmin) return true;
+        if (EstAdmin || EstResponsable) return true;
 
-        // Responsable peut cibler toutes les classes/matières/enseignements de l'établissement
-        // (pas de restriction de périmètre comme l'enseignant)
-        if (EstResponsable)
+        if (EstEnseignant)
         {
             return type switch
             {
                 TypeCible.Classe => true,
                 TypeCible.Enseignement => true,
                 TypeCible.Matiere => true,
-                TypeCible.Profil => true, // Le responsable peut aussi cibler par profil
-                _ => false
-            };
-        }
-
-        // Enseignant : ne peut cibler que ses propres classes/enseignements (RG-B08)
-        // BC-05 - Intégrer e-Académie pour vérifier le périmètre de l'enseignant
-        // Pour l'instant, on accepte tous les ciblages pour les enseignants
-        if (EstEnseignant)
-        {
-            return type switch
-            {
-                TypeCible.Classe => true,       //  vérifier via e-Académie
-                TypeCible.Enseignement => true, // vérifier via e-Académie
-                TypeCible.Matiere => true,      // vérifier via e-Académie
-                TypeCible.Profil => false,      // Un enseignant ne cible pas un profil entier
+                TypeCible.Profil => true,
                 _ => false
             };
         }
 
         return false;
     }
-
     public async Task<PublicationDto> CreerAsync(
         PublicationCreateDto dto,
         IReadOnlyList<FichierUpload> fichiers,
         CancellationToken ct)
     {
-        // Vérification du droit de publier
         if (!PeutPublier)
             throw new UnauthorizedAccessException(
                 $"Seuls les rôles [{string.Join(", ", RolesAuteurAutorises)}] peuvent publier.");
 
         ValiderFichiers(fichiers);
 
-        // Vérification du périmètre de ciblage 
         foreach (var ciblage in dto.Ciblages)
         {
             if (!await PeutCiblerAsync(ciblage.Type, ciblage.CibleId, ct))
-            {
                 throw new UnauthorizedAccessException(
-                    $"Vous ne pouvez pas cibler {ciblage.Type} '{ciblage.Libelle ?? ciblage.CibleId}'. " +
-                    "Ce ciblage est hors de votre périmètre.");
-            }
+                    $"Vous ne pouvez pas cibler {ciblage.Type} '{ciblage.Libelle ?? ciblage.CibleId}'.");
         }
-
-        var auteur = await _db.Users.FindAsync(CurrentUserId)
-            ?? throw new KeyNotFoundException("Auteur introuvable.");
 
         var publication = new Publication
         {
@@ -151,50 +146,51 @@ public class PublicationService
                 .ToList()
         };
 
-        foreach (var f in fichiers)
+        var uploadTasks = fichiers.Select(async f =>
         {
             var nomStockage = await _stockage.EnregistrerAsync(f, ct);
-            publication.PiecesJointes.Add(new PieceJointe
+            return new PieceJointe
             {
                 NomFichier = Path.GetFileName(f.NomFichier),
                 NomStockage = nomStockage,
                 TypeMime = f.TypeMime,
                 Taille = f.Taille
-            });
-        }
+            };
+        });
+
+        publication.PiecesJointes = (await Task.WhenAll(uploadTasks)).ToList();
 
         _db.Publications.Add(publication);
         await _db.SaveChangesAsync(ct);
 
-        // Notification email (non bloquant) - BN-01
         if (publication.Statut == StatutPublication.Publiee)
         {
             _ = Task.Run(async () =>
             {
-                try
-                {
-                    await NotifierDestinatairesAsync(publication, ct);
-                }
-                catch (Exception ex)
-                {
-                    Console.Error.WriteLine($"Échec notification: {ex.Message}");
-                }
+                try { await NotifierDestinatairesAsync(publication, ct); }
+                catch (Exception ex) { Console.Error.WriteLine($"Échec notification: {ex.Message}"); }
             });
         }
 
         return Mapper(publication, true);
     }
 
+    /// <summary>
+    /// ✅ Lister avec EstModifiable calculé côté serveur
+    /// </summary>
     public async Task<ResultatPagine<PublicationListeDto>> ListerAsync(
         FiltrePublications f, CancellationToken ct)
     {
-        var maintenant = DateTime.UtcNow;
+        // ✅ Capture AVANT la requête (sinon EF Core ne peut pas traduire)
+        var userId = CurrentUserId;
+        var estAdmin = EstAdmin;
 
         var query = _db.Publications.AsNoTracking()
             .Where(p => !p.EstSupprime)
-            .Where(p => p.Statut == StatutPublication.Publiee
-                     && p.DatePublication <= maintenant
-                     && (p.DateExpiration == null || p.DateExpiration > maintenant));
+            .Where(p => p.Statut == StatutPublication.Publiee)
+            .AsQueryable();
+
+        query = FiltrerSelonProfil(query);
 
         if (f.Du.HasValue)
             query = query.Where(p => p.DatePublication >= f.Du);
@@ -216,6 +212,7 @@ public class PublicationService
 
         var total = await query.CountAsync(ct);
 
+        // EstModifiable calculé dans le Select
         var items = await query
             .Include(p => p.Ciblages)
             .OrderByDescending(p => p.DatePublication)
@@ -229,7 +226,8 @@ public class PublicationService
                 p.DatePublication,
                 p.DateExpiration,
                 p.PiecesJointes.Count,
-                p.Ciblages.Select(c => c.Libelle ?? c.CibleId).ToList()))
+                p.Ciblages.Select(c => c.Libelle ?? c.CibleId).ToList(),
+                estAdmin || p.AuteurId == userId))  // ✅ AJOUTÉ
             .ToListAsync(ct);
 
         return new(total, f.Page, f.Taille, items);
@@ -254,18 +252,14 @@ public class PublicationService
             .FirstOrDefaultAsync(p => p.Id == id && !p.EstSupprime, ct)
             ?? throw new KeyNotFoundException("Publication introuvable.");
 
-        // RG-B10 : Seul l'auteur ou un administrateur peut modifier
         if (!publication.PeutEtreModifieePar(CurrentUserId, EstAdmin))
             throw new UnauthorizedAccessException("Vous ne pouvez pas modifier cette publication.");
 
-        // Vérification du périmètre de ciblage (RG-B08, BC-05)
         foreach (var ciblage in dto.Ciblages)
         {
             if (!await PeutCiblerAsync(ciblage.Type, ciblage.CibleId, ct))
-            {
                 throw new UnauthorizedAccessException(
                     $"Vous ne pouvez pas cibler {ciblage.Type} '{ciblage.Libelle ?? ciblage.CibleId}'.");
-            }
         }
 
         publication.Titre = dto.Titre.Trim();
@@ -290,7 +284,6 @@ public class PublicationService
             .FirstOrDefaultAsync(p => p.Id == id && !p.EstSupprime, ct)
             ?? throw new KeyNotFoundException("Publication introuvable.");
 
-        // Seul l'auteur ou un administrateur peut supprimer
         if (!publication.PeutEtreModifieePar(CurrentUserId, EstAdmin))
             throw new UnauthorizedAccessException("Vous ne pouvez pas supprimer cette publication.");
 
@@ -309,9 +302,11 @@ public class PublicationService
             .FirstOrDefaultAsync(pj => pj.Id == pieceId && pj.PublicationId == publicationId, ct)
             ?? throw new KeyNotFoundException("Pièce jointe introuvable.");
 
-        var (contenu, typeMime, nomStockage) = await _stockage.OuvrirAsync(piece.NomStockage, ct);
+        var (contenu, typeMime, _) = await _stockage.OuvrirAsync(piece.NomStockage, ct);
         return (contenu, piece.TypeMime, piece.NomFichier);
     }
+
+
 
     private async Task NotifierDestinatairesAsync(Publication publication, CancellationToken ct)
     {
@@ -352,4 +347,6 @@ public class PublicationService
             p.Ciblages.Select(c => new CiblageDto(c.Type, c.CibleId, c.Libelle)).ToList(),
             p.PiecesJointes.Select(pj => new PieceJointeDto(pj.Id, pj.NomFichier, pj.TypeMime, pj.Taille)).ToList());
     }
+
+
 }

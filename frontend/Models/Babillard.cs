@@ -1,9 +1,8 @@
 using System.ComponentModel.DataAnnotations;
-using Microsoft.AspNetCore.Components.Forms;  // ✅ AJOUTÉ
+using Microsoft.AspNetCore.Components.Forms;
 
 namespace Frontend.Models;
 
-// ✅ Correspond à PublicationListeDto du backend
 public sealed record PublicationListeDto(
     int Id,
     string Titre,
@@ -12,9 +11,9 @@ public sealed record PublicationListeDto(
     DateTime DatePublication,
     DateTime? DateExpiration,
     int NbPiecesJointes,
-    List<string> CiblesLibelles);
+    List<string> CiblesLibelles,
+    bool EstModifiable);
 
-// ✅ Correspond à PublicationDto du backend
 public sealed record PublicationDto(
     int Id,
     string Titre,
@@ -28,16 +27,23 @@ public sealed record PublicationDto(
     List<CiblageDto> Ciblages,
     List<PieceJointeDto> PiecesJointes);
 
-// ✅ Correspond à CiblageDto du backend
-public sealed record CiblageDto(string Type, string CibleId, string? Libelle);
+public sealed record CiblageDto(
+    string Type,
+    string CibleId,
+    string? Libelle);
 
-// ✅ Correspond à PieceJointeDto du backend
-public sealed record PieceJointeDto(int Id, string NomFichier, string TypeMime, long Taille);
+public sealed record PieceJointeDto(
+    int Id,
+    string NomFichier,
+    string TypeMime,
+    long Taille);
 
-// ✅ Correspond à ResultatPagine<T>
-public sealed record ResultatPagine<T>(int Total, int Page, int Taille, IReadOnlyList<T> Items);
+public sealed record ResultatPagine<T>(
+    int Total,
+    int Page,
+    int Taille,
+    IReadOnlyList<T> Items);
 
-// ✅ Formulaire de création (multipart/form-data)
 public sealed class PublicationForm
 {
     [Required(ErrorMessage = "Le titre est obligatoire")]
@@ -52,22 +58,10 @@ public sealed class PublicationForm
     public DateTime? DateExpiration { get; set; }
     public bool EnBrouillon { get; set; }
 
-    // ✅ Ciblage : liste de (Type, CibleId, Libelle)
     public List<CiblageDto> Ciblages { get; set; } = [];
-
-    // ✅ Fichiers uploadés (pour le formulaire multipart)
     public List<IBrowserFile> Fichiers { get; set; } = [];
 }
 
-// ✅ Formulaire de réponse (si tu ajoutes les réponses plus tard)
-public sealed class ReponseForm
-{
-    [Required(ErrorMessage = "La réponse est obligatoire")]
-    [StringLength(3000, MinimumLength = 5, ErrorMessage = "Entre 5 et 3000 caractères")]
-    public string Contenu { get; set; } = "";
-}
-
-// ✅ Catégories pour le ciblage
 public static class TypeCible
 {
     public const string Classe = "Classe";
@@ -98,7 +92,7 @@ public static class StatutPublication
         Brouillon => "Brouillon",
         Publiee => "Publiée",
         Archivee => "Archivée",
-        _ => statut,
+        _ => "Inconnu",
     };
 
     public static string BadgeClass(string statut) => statut switch

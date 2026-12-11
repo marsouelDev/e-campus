@@ -5,9 +5,9 @@ using Backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Backend.Controllers;
-
 
 [ApiController]
 [Route("api/publications")]
@@ -15,6 +15,11 @@ namespace Backend.Controllers;
 [Produces("application/json")]
 public class PublicationsController(PublicationService service) : ControllerBase
 {
+    private static readonly JsonSerializerOptions CiblagesOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
 
     [HttpGet]
     [ProducesResponseType(typeof(ResultatPagine<PublicationListeDto>), StatusCodes.Status200OK)]
@@ -41,11 +46,10 @@ public class PublicationsController(PublicationService service) : ControllerBase
         }
     }
 
-
     [HttpPost]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Enseignant},{Roles.Responsable}")]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(12 * 1024 * 1024)]
+    [RequestSizeLimit(100 * 1024 * 1024)]
     [ProducesResponseType(typeof(PublicationDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -60,14 +64,12 @@ public class PublicationsController(PublicationService service) : ControllerBase
         [FromForm] List<IFormFile>? fichiers = null,
         CancellationToken ct = default)
     {
-        //  Validation des champs obligatoires 
         if (string.IsNullOrWhiteSpace(Titre))
             return BadRequest(new { message = "Le titre est requis." });
 
         if (string.IsNullOrWhiteSpace(Description))
             return BadRequest(new { message = "La description est requise." });
 
-        //  Parsing des ciblages (3 formats supportés) 
         List<CiblageDto> ciblages;
         try
         {
@@ -81,7 +83,6 @@ public class PublicationsController(PublicationService service) : ControllerBase
         if (ciblages.Count == 0)
             return BadRequest(new { message = "Au moins un ciblage est requis (RG-B06)." });
 
-        //  Construire le DTO 
         var dto = new PublicationCreateDto(
             Titre.Trim(),
             Description.Trim(),
@@ -90,7 +91,6 @@ public class PublicationsController(PublicationService service) : ControllerBase
             ciblages,
             EnBrouillon);
 
-        //  Convertir les fichiers uploadés
         var uploads = new List<FichierUpload>();
         if (fichiers != null)
         {
@@ -107,7 +107,6 @@ public class PublicationsController(PublicationService service) : ControllerBase
             }
         }
 
-        //  Appeler le service métier 
         try
         {
             var publication = await service.CreerAsync(dto, uploads, ct);
@@ -162,7 +161,6 @@ public class PublicationsController(PublicationService service) : ControllerBase
         }
     }
 
-
     [HttpDelete("{id:int}")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Enseignant},{Roles.Responsable}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -184,7 +182,6 @@ public class PublicationsController(PublicationService service) : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
         }
     }
-
 
     [HttpGet("{id:int}/pieces-jointes/{pieceId:int}/telecharger")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -212,20 +209,17 @@ public class PublicationsController(PublicationService service) : ControllerBase
         if (string.IsNullOrWhiteSpace(ciblageJson))
             return new List<CiblageDto>();
 
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         var trimmed = ciblageJson.Trim();
 
-        // Tableau JSON
         if (trimmed.StartsWith("["))
         {
-            return JsonSerializer.Deserialize<List<CiblageDto>>(trimmed, options)
+            return JsonSerializer.Deserialize<List<CiblageDto>>(trimmed, CiblagesOptions)
                    ?? new List<CiblageDto>();
         }
 
-        //  Objet JSON unique
         if (trimmed.StartsWith("{"))
         {
-            var single = JsonSerializer.Deserialize<CiblageDto>(trimmed, options);
+            var single = JsonSerializer.Deserialize<CiblageDto>(trimmed, CiblagesOptions);
             return single is null ? new List<CiblageDto>() : new List<CiblageDto> { single };
         }
 

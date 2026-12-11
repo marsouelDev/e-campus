@@ -1,13 +1,16 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Frontend.Models;
+using Microsoft.JSInterop;
 
 namespace Frontend.Services;
 
-public sealed class BabillardService(ApiClient api)
+public sealed class BabillardService(ApiClient api, IJSRuntime js, AuthSession session)
 {
     public async Task<ResultatPagine<PublicationListeDto>> ListerAsync(
         string? recherche = null, string? classeId = null,
+        string? enseignementId = null, string? matiereId = null,
+        DateTime? du = null, DateTime? au = null,
         int page = 1, int taille = 20)
     {
         var parameters = new List<string>
@@ -20,6 +23,14 @@ public sealed class BabillardService(ApiClient api)
             parameters.Add($"Recherche={Uri.EscapeDataString(recherche)}");
         if (!string.IsNullOrEmpty(classeId))
             parameters.Add($"ClasseId={Uri.EscapeDataString(classeId)}");
+        if (!string.IsNullOrEmpty(enseignementId))
+            parameters.Add($"EnseignementId={Uri.EscapeDataString(enseignementId)}");
+        if (!string.IsNullOrEmpty(matiereId))
+            parameters.Add($"MatiereId={Uri.EscapeDataString(matiereId)}");
+        if (du.HasValue)
+            parameters.Add($"Du={du.Value:O}");
+        if (au.HasValue)
+            parameters.Add($"Au={au.Value:O}");
 
         var url = "publications?" + string.Join("&", parameters);
         return await api.GetAsync<ResultatPagine<PublicationListeDto>>(url)
@@ -32,41 +43,55 @@ public sealed class BabillardService(ApiClient api)
 
     public async Task<PublicationDto> CreerAsync(PublicationForm form)
     {
-        // ✅ Vérification AVANT l'appel (pas de throw dans ??)
         if (form.Ciblages.Count == 0)
             throw new ApiException(0, "Au moins un ciblage est requis.");
 
-        using var content = new MultipartFormDataContent();
+        var token = session.Token ?? throw new ApiException(0, "Session expirée.");
+        var apiBase = api.GetBaseAddress();
 
-        content.Add(new StringContent(form.Titre.Trim()), "Titre");
-        content.Add(new StringContent(form.Description.Trim()), "Description");
-
-        if (form.DatePublication.HasValue)
-            content.Add(new StringContent(form.DatePublication.Value.ToString("o")), "DatePublication");
-
-        if (form.DateExpiration.HasValue)
-            content.Add(new StringContent(form.DateExpiration.Value.ToString("o")), "DateExpiration");
-
-        content.Add(new StringContent(form.EnBrouillon.ToString().ToLowerInvariant()), "EnBrouillon");
-
-        // Ciblage en JSON
-        var ciblageJson = JsonSerializer.Serialize(form.Ciblages);
-        content.Add(new StringContent(ciblageJson), "CiblageJson");
-
-        // Fichiers
-        foreach (var fichier in form.Fichiers)
+        var formData = new Dictionary<string, object>
         {
-            var streamContent = new StreamContent(fichier.OpenReadStream(maxAllowedSize: 10_000_000));
-            streamContent.Headers.ContentType = new MediaTypeHeaderValue(fichier.ContentType);
-            content.Add(streamContent, "fichiers", fichier.Name);
-        }
+            ["Titre"] = form.Titre.Trim(),
+            ["Description"] = form.Description.Trim(),
+            ["DatePublication"] = form.DatePublication?.ToString("O") ?? "",
+            ["DateExpiration"] = form.DateExpiration?.ToString("O") ?? "",
+            ["EnBrouillon"] = form.EnBrouillon,
+            ["CiblageJson"] = JsonSerializer.Serialize(form.Ciblages)
+        };
 
-        var result = await api.SendMultipartAsync<PublicationDto>("publications", content);
+        var result = await js.InvokeAsync<PublicationDto?>("uploadPublicationDirect",
+            apiBase, token, formData, form.Fichiers);
+
         return result ?? throw new ApiException(0, "Réponse du serveur invalide.");
+    }
+
+    public async Task ModifierAsync(int id, PublicationForm form)
+    {
+        if (form.Ciblages.Count == 0)
+            throw new ApiException(0, "Au moins un ciblage est requis.");
+
+        var dto = new
+        {
+            Titre = form.Titre.Trim(),
+            Description = form.Description.Trim(),
+            DateExpiration = form.DateExpiration,
+            Ciblages = form.Ciblages
+        };
+
+        await api.SendAsync<object>(HttpMethod.Put, $"publications/{id}", dto);
     }
 
     public Task SupprimerAsync(int id) =>
         api.SendAsync<object>(HttpMethod.Delete, $"publications/{id}");
+
+    public async Task TelechargerAsync(int publicationId, int pieceId, string nomFichier)
+    {
+        var token = session.Token ?? throw new ApiException(0, "Session expirée.");
+        var apiBase = api.GetBaseAddress();
+
+        await js.InvokeVoidAsync("downloadFileDirect",
+            apiBase, token, publicationId, pieceId, nomFichier);
+    }
 
     public string UrlTelechargement(int publicationId, int pieceId) =>
         $"publications/{publicationId}/pieces-jointes/{pieceId}/telecharger";
