@@ -1,0 +1,909 @@
+@page "/emploi-du-temps"
+@inject EmploiDuTempsService EdtApi
+@inject EnseignementService EnsApi
+@inject StructureService StructApi
+@inject AnneeAcademieService AnneeApi
+@inject ToastService Toast
+@inject AuthSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Emploi du temps · e-Campus</PageTitle>
+
+<RoleGuard Roles="@AcademieRoles.Manage">
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div class="me-auto">
+            <h1 class="h3 mb-0">Emploi du temps</h1>
+            <p class="text-muted small mb-0">Créneaux hebdomadaires, conflits (RG-04 → RG-07), publication (ET-03) et ajustements (RG-08).</p>
+        </div>
+        <button class="btn btn-outline-secondary" @onclick="LoadAsync">
+            <Icon Name="refresh" Size="16" /> Actualiser
+        </button>
+        <button class="btn btn-primary" @onclick="OpenCreate">
+            <Icon Name="plus" Size="16" /> Nouveau créneau
+        </button>
+    </div>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <button class="nav-link @(tab == "grille" ? "active" : "")" @onclick='() => SwitchTab("grille")'>Grille</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(tab == "ajustements" ? "active" : "")" @onclick='() => SwitchTab("ajustements")'>Ajustements (RG-08)</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(tab == "indisponibilites" ? "active" : "")" @onclick='() => SwitchTab("indisponibilites")'>Indisponibilités (ET-04)</button>
+        </li>
+    </ul>
+
+    @if (tab == "grille")
+    {
+        @* ---------- Filtres + publication ---------- *@
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body py-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small">Classe</label>
+                        <select class="form-select" @bind="selClasse" @bind:after="OnClasseChange">
+                            <option value="">— Choisir une classe —</option>
+                            @foreach (var c in classes)
+                            {
+                                <option value="@c.Id">@c.Code — @c.Libelle</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Année</label>
+                        <select class="form-select" @bind="selAnnee" @bind:after="LoadAsync">
+                            <option value="">— Choisir —</option>
+                            @foreach (var a in annees)
+                            {
+                                <option value="@a.Id">@a.Libelle</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Vue (ET-07)</label>
+                        <select class="form-select" @bind="vue" @bind:after="LoadAsync">
+                            <option value="classe">Par classe</option>
+                            <option value="enseignant">Par enseignant</option>
+                            <option value="salle">Par salle</option>
+                        </select>
+                    </div>
+                    @if (vue == "enseignant")
+                    {
+                        <div class="col-md-3">
+                            <label class="form-label small">Enseignant</label>
+                            <select class="form-select" @bind="selEnseignant" @bind:after="LoadAsync">
+                                <option value="">— Tous —</option>
+                                @foreach (var t in enseignants)
+                                {
+                                    <option value="@t.UserId">@t.Nom</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    @if (vue == "salle")
+                    {
+                        <div class="col-md-3">
+                            <label class="form-label small">Salle</label>
+                            <select class="form-select" @bind="selSalle" @bind:after="LoadAsync">
+                                <option value="">— Toutes —</option>
+                                @foreach (var s in salles)
+                                {
+                                    <option value="@s.Id">@s.Code</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    <div class="col-md-3 d-flex gap-2">
+                        @if (selClasse != "" && selAnnee != "")
+                        {
+                            <button class="btn btn-success" disabled="@saving" @onclick="PublierAsync">
+                                @(saving ? "…" : "Publier (ET-03)")
+                            </button>
+                            <button class="btn btn-outline-success" disabled="@saving" @onclick="DepublierAsync">
+                                Dépublier
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (form is not null)
+        {
+            <EditForm Model="form" OnValidSubmit="SaveAsync" class="card border-0 shadow-sm mb-3">
+                <div class="card-body">
+                    <DataAnnotationsValidator />
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label small">Enseignement</label>
+                            <InputSelect class="form-select" @bind-Value="form.EnseignementId">
+                                <option value="0">— Choisir —</option>
+                                @foreach (var e in enseignements)
+                                {
+                                    <option value="@e.Id">@e.MatiereCode — @e.Classe (@e.Annee)</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Jour</label>
+                            <InputSelect class="form-select" @bind-Value="form.Jour">
+                                @foreach (var j in Jours.All)
+                                {
+                                    <option value="@j">@j</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Début</label>
+                            <InputText class="form-control" type="time" step="300"
+                                       @bind-Value="form.HeureDebutText" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Fin</label>
+                            <InputText class="form-control" type="time" step="300"
+                                       @bind-Value="form.HeureFinText" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Salle</label>
+                            <InputSelect class="form-select" @bind-Value="form.SalleId">
+                                <option value="">— Aucune —</option>
+                                @foreach (var s in salles)
+                                {
+                                    <option value="@s.Id">@s.Code (@s.Capacite)</option>
+                                }
+                            </InputSelect>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 mt-2">
+                        <button class="btn btn-primary" type="submit" disabled="@saving">
+                            @(saving ? "…" : (form.Id is null ? "Créer" : "Enregistrer"))
+                        </button>
+                        <button class="btn btn-outline-secondary" type="button" @onclick="() => form = null">Annuler</button>
+                        @if (formError is not null)
+                        {
+                            <span class="text-danger small align-self-center">@formError</span>
+                        }
+                    </div>
+                </div>
+            </EditForm>
+        }
+
+        @if (ajustForm is not null && ajustCreneau is not null)
+        {
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <b>Ajustement — @ajustCreneau.Matiere (@ajustCreneau.Classe)</b>
+                        <span class="badge text-bg-light border">
+                            @ajustCreneau.Jour @ajustCreneau.HeureDebut.ToString("HH\\:mm")→@ajustCreneau.HeureFin.ToString("HH\\:mm")
+                        </span>
+                        <button class="btn btn-sm btn-outline-secondary ms-auto" @onclick="() => ajustForm = null">×</button>
+                    </div>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-2">
+                            <label class="form-label small">Type (ET-05)</label>
+                            <InputSelect class="form-select" @bind-Value="ajustForm.Type">
+                                <option value="Report">Report</option>
+                                <option value="Remplacement">Remplacement</option>
+                                <option value="Changement de salle">Changement de salle</option>
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Nouveau jour</label>
+                            <InputSelect class="form-select" @bind-Value="ajustForm.NouveauJour">
+                                <option value="">— Identique —</option>
+                                @foreach (var j in Jours.All)
+                                {
+                                    <option value="@j">@j</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Nouvelle heure</label>
+                            <div class="input-group input-group-sm">
+                                <InputText class="form-control" type="time" step="300"
+                                           @bind-Value="ajustForm.NouvelleHeureDebutText" />
+                                <InputText class="form-control" type="time" step="300"
+                                           @bind-Value="ajustForm.NouvelleHeureFinText" />
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Nouvelle salle</label>
+                            <select class="form-select form-select-sm" @bind="ajustForm.NouvelleSalleId">
+                                <option value="">— Identique —</option>
+                                @foreach (var s in salles)
+                                {
+                                    <option value="@s.Id">@s.Code</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4" style="@(ajustForm.Type == "Remplacement" ? "" : "display:none")">
+                            <label class="form-label small">Remplaçant (RG-12)</label>
+                            <select class="form-select form-select-sm" @bind="ajustForm.NouvelEnseignantId">
+                                <option value="">— Choisir —</option>
+                                @foreach (var t in enseignants)
+                                {
+                                    <option value="@t.UserId">@t.Nom</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Motif (RG-08 — requis)</label>
+                            <input class="form-control form-control-sm" @bind="ajustForm.Motif"
+                                   placeholder="Congé, réunion, indisponibilité…" />
+                        </div>
+                        <div class="col-md-6 d-flex gap-2 align-items-end">
+                            <button class="btn btn-warning" disabled="@saving" @onclick="AjusterAsync">
+                                @(saving ? "…" : "Enregistrer l'ajustement")
+                            </button>
+                            @if (formError is not null)
+                            {
+                                <span class="text-danger small align-self-center">@formError</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (loadError is not null)
+        {
+            <div class="alert alert-danger">@loadError</div>
+        }
+        else if (selClasse == "" && vue == "classe")
+        {
+            <div class="text-center text-muted py-5">Choisissez une classe pour afficher la grille hebdomadaire.</div>
+        }
+        else if (loading)
+        {
+            <div class="text-center text-muted py-5">
+                <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
+            </div>
+        }
+        else
+        {
+            @* ---------- Grille hebdomadaire ---------- *@
+            <div class="card border-0 shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-bordered mb-0" style="min-width:900px">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:110px">Horaire</th>
+                                @foreach (var j in Jours.All)
+                                {
+                                    <th class="text-center">@j</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var slot in Slots)
+                            {
+                                <tr>
+                                    <td class="text-muted small text-center align-middle bg-light">
+                                        @slot.ToString("HH\\:mm")
+                                    </td>
+                                    @foreach (var j in Jours.All)
+                                    {
+                                        var cell = cellulesCache.TryGetValue(j, out var lc)
+                                            ? lc.FirstOrDefault(c => c.HeureDebut == slot)
+                                            : null;
+                                        <td class="p-1 align-middle @(cell is null ? "" : "table-light")"
+                                            style="min-height:52px;height:52px">
+                                            @if (cell is not null)
+                                            {
+                                                <div class="border rounded p-1 small position-relative h-100"
+                                                     style="border-left:4px solid @(cell.Statut == "Publie" ? "#198754" : "#6c757d") !important">
+                                                    <div class="fw-semibold">@cell.Matiere</div>
+                                                    <div class="text-muted">
+                                                        @cell.HeureDebut.ToString("HH\\:mm")→@cell.HeureFin.ToString("HH\\:mm")
+                                                        @(cell.Salle is null ? "" : $"· {cell.Salle}")
+                                                    </div>
+                                                    @if (cell.Enseignants.Count > 0)
+                                                    {
+                                                        <div class="text-muted" style="font-size:.72rem">
+                                                            @string.Join(", ", cell.Enseignants)
+                                                        </div>
+                                                    }
+                                                    <div class="mt-1 d-flex gap-1">
+                                                        <button class="btn btn-sm btn-outline-primary py-0 px-1"
+                                                                style="font-size:.7rem"
+                                                                @onclick="() => OpenEdit(cell)">Modifier</button>
+                                                        <button class="btn btn-sm btn-outline-warning py-0 px-1"
+                                                                style="font-size:.7rem"
+                                                                @onclick="() => OpenAjustement(cell)">Ajuster</button>
+                                                        <button class="btn btn-sm btn-outline-danger py-0 px-1"
+                                                                style="font-size:.7rem"
+                                                                @onclick="() => DeleteAsync(cell)">×</button>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            @if (creneaux.Count == 0)
+            {
+                <div class="text-center text-muted py-4">Aucun créneau pour cette sélection.</div>
+            }
+            else
+            {
+                <div class="text-muted small mt-2">
+                    @creneaux.Count créneau(x) — @creneaux.Count(c => c.Statut == "Publie") publié(s).
+                    Les conflits (enseignant, salle, classe, capacité, volume) sont bloqués à la création (RG-04 → RG-07).
+                </div>
+            }
+        }
+    }
+
+    @* ---------- Ajustements (RG-08) ---------- *@
+    @if (tab == "ajustements")
+    {
+        @if (loading)
+        {
+            <div class="text-center text-muted py-5">
+                <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
+            </div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Date</th><th>Type</th><th>Avant</th><th>Après</th>
+                                <th>Motif</th><th>Auteur</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var a in ajustements)
+                            {
+                                <tr @key="a.Id">
+                                    <td class="ps-3 small">@a.Date.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td><span class="badge text-bg-light border">@a.Type</span></td>
+                                    <td class="small text-muted">@a.AncienEtat</td>
+                                    <td class="small fw-semibold">@a.NouvelEtat</td>
+                                    <td class="small">@a.Motif</td>
+                                    <td class="small">@(a.Auteur ?? "—")</td>
+                                </tr>
+                            }
+                            @if (ajustements.Count == 0)
+                            {
+                                <tr><td colspan="6" class="text-center text-muted py-5">Aucun ajustement enregistré.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+
+    @* ---------- Indisponibilités (ET-04) ---------- *@
+    @if (tab == "indisponibilites")
+    {
+        @if (indispoForm is not null)
+        {
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-body">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-3">
+                            <label class="form-label small">Enseignant</label>
+                            <select class="form-select" @bind="indispoForm.EnseignantId">
+                                <option value="0">— Choisir —</option>
+                                @foreach (var t in enseignants)
+                                {
+                                    <option value="@t.UserId">@t.Nom</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Du</label>
+                            <InputDate class="form-control" @bind-Value="indispoForm.DateDebut" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Au</label>
+                            <InputDate class="form-control" @bind-Value="indispoForm.DateFin" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Motif</label>
+                            <input class="form-control" @bind="indispoForm.Motif" placeholder="Congé, maladie…" />
+                        </div>
+                        <div class="col-md-2 d-flex gap-2">
+                            <button class="btn btn-primary" disabled="@saving" @onclick="SaveIndispoAsync">
+                                @(saving ? "…" : "Signaler")
+                            </button>
+                            <button class="btn btn-outline-secondary" @onclick="() => indispoForm = null">×</button>
+                        </div>
+                    </div>
+                    @if (formError is not null)
+                    {
+                        <div class="text-danger small mt-2">@formError</div>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="d-flex mb-3">
+            <span class="fw-semibold align-self-center me-auto">
+                Indisponibilités signalées (@indisponibilites.Count)
+            </span>
+            <button class="btn btn-primary" @onclick="() => indispoForm = new IndisponibiliteForm()">
+                <Icon Name="plus" Size="16" /> Nouvelle indisponibilité
+            </button>
+        </div>
+
+        @if (loading)
+        {
+            <div class="text-center text-muted py-5">
+                <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
+            </div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Enseignant</th><th>Période</th><th>Motif</th>
+                                <th>Statut</th><th class="text-center">Créneaux impactés</th>
+                                <th class="text-end pe-3">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var i in indisponibilites)
+                            {
+                                <tr @key="i.Id">
+                                    <td class="ps-3">@i.Enseignant</td>
+                                    <td class="small">@i.DateDebut.ToString("dd/MM/yyyy") → @i.DateFin.ToString("dd/MM/yyyy")</td>
+                                    <td class="small">@i.Motif</td>
+                                    <td>
+                                        @if (i.Statut == "Ouverte")
+                                        {
+                                            <span class="badge rounded-pill text-bg-warning">Ouverte</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge rounded-pill text-bg-success">Traitée</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge rounded-pill text-bg-light border">@i.NbCreneauxImpactes</span>
+                                    </td>
+                                    <td class="text-end text-nowrap pe-3">
+                                        <button class="btn btn-sm btn-outline-info"
+                                                @onclick="() => VoirImpactAsync(i)">Voir l'impact</button>
+                                        @if (i.Statut == "Ouverte")
+                                        {
+                                            <button class="btn btn-sm btn-outline-success"
+                                                    @onclick="() => TraiterAsync(i)">Traiter</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            @if (indisponibilites.Count == 0)
+                            {
+                                <tr><td colspan="6" class="text-center text-muted py-5">Aucune indisponibilité.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            @if (impact is not null)
+            {
+                <div class="alert alert-info mt-3">
+                    <b>Créneaux impactés (@impact.Count)</b>
+                    <ul class="mb-0 small">
+                        @foreach (var c in impact)
+                        {
+                            <li>@c.Matiere — @c.Classe — @c.Jour @c.HeureDebut.ToString("HH\\:mm")→@c.HeureFin.ToString("HH\\:mm")</li>
+                        }
+                        @if (impact.Count == 0)
+                        {
+                            <li>Aucun créneau hebdomadaire impacté.</li>
+                        }
+                    </ul>
+                </div>
+            }
+        }
+    }
+</RoleGuard>
+
+@code {
+    private static readonly TimeOnly[] Slots =
+    [
+        new(8, 0), new(9, 0), new(10, 0), new(11, 0),
+        new(12, 0), new(13, 0), new(14, 0), new(15, 0),
+        new(16, 0), new(17, 0), new(18, 0)
+    ];
+
+    private string tab = "grille";
+    private bool loading = true;
+    private bool saving;
+    private string? loadError;
+    private string? formError;
+
+    private List<ClasseAcademique> classes = [];
+    private List<Annee> annees = [];
+    private List<Salle> salles = [];
+    private List<Enseignement> enseignements = [];
+    private List<Enseignant> enseignants = [];
+    private List<Creneau> creneaux = [];
+    private List<Ajustement> ajustements = [];
+    private List<Indisponibilite> indisponibilites = [];
+    private List<Creneau>? impact;
+
+    private string selClasse = "";
+    private string selAnnee = "";
+    private string selEnseignant = "";
+    private string selSalle = "";
+    private string vue = "classe";
+
+    private CreneauFormEdt? form;
+    private Creneau? selected;
+    private AjustementFormEdt? ajustForm;
+    private Creneau? ajustCreneau;
+    private IndisponibiliteForm? indispoForm;
+
+    private Dictionary<string, List<Creneau>> cellulesCache =
+        Jours.All.ToDictionary(j => j, j => new List<Creneau>());
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            classes = await StructApi.GetClassesAsync();
+            annees = await AnneeApi.GetAllAsync();
+            salles = await StructApi.GetSallesAsync(true);
+            enseignants = await StructApi.GetEnseignantsAsync();
+            selAnnee = (annees.FirstOrDefault(a => a.EstActive)?.Id ?? 0).ToString();
+            if (selAnnee == "0") selAnnee = "";
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => loadError = m);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task SwitchTab(string t)
+    {
+        tab = t;
+        formError = null;
+        loading = true;
+        try
+        {
+            if (t == "ajustements")
+                ajustements = await EdtApi.GetAjustementsAsync(
+                    int.TryParse(selClasse, out var c) ? c : null,
+                    int.TryParse(selAnnee, out var a) ? a : null);
+            else if (t == "indisponibilites")
+                indisponibilites = await EdtApi.GetIndisponibilitesAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => Toast.Warning(m));
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        loadError = null;
+        try
+        {
+            if (enseignements.Count == 0)
+                enseignements = await EnsApi.GetAllAsync();
+
+            int? classe = int.TryParse(selClasse, out var c) ? c : null;
+            int? annee = int.TryParse(selAnnee, out var a) ? a : null;
+            int? enseignant = int.TryParse(selEnseignant, out var e2) ? e2 : null;
+            int? salle = int.TryParse(selSalle, out var s2) ? s2 : null;
+
+            if (vue == "classe" && classe is null)
+            {
+                creneaux = [];
+            }
+            else if (vue == "enseignant")
+            {
+                creneaux = await EdtApi.GetAsync(null, enseignant, null, annee);
+            }
+            else if (vue == "salle")
+            {
+                creneaux = await EdtApi.GetAsync(null, null, salle, annee);
+            }
+            else
+            {
+                creneaux = await EdtApi.GetAsync(classe, null, null, annee);
+            }
+
+            cellulesCache = Jours.All.ToDictionary(j => j, j => new List<Creneau>());
+            foreach (var cr in creneaux)
+            {
+                if (cellulesCache.TryGetValue(cr.Jour, out var list))
+                    list.Add(cr);
+            }
+            foreach (var key in cellulesCache.Keys.ToList())
+                cellulesCache[key] = cellulesCache[key]
+                    .OrderBy(c => c.HeureDebut)
+                    .ToList();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => loadError = m);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void Fail(ApiException e, Action<string> show)
+    {
+        if (e.Status == HttpStatusCode.Unauthorized)
+            Nav.NavigateTo("login", replace: true);
+        else
+            show(e.Message);
+    }
+
+    private Task OnClasseChange() => LoadAsync();
+
+    private void OpenCreate()
+    {
+        formError = null;
+        form = new CreneauFormEdt();
+        if (int.TryParse(selClasse, out var c))
+        {
+            var e = enseignements.FirstOrDefault(x => x.ClasseId == c &&
+                (selAnnee == "" || x.AnneeAcademiqueId.ToString() == selAnnee));
+            if (e is not null) form.EnseignementId = e.Id;
+        }
+    }
+
+    private void OpenEdit(Creneau cr)
+    {
+        formError = null;
+        selected = cr;
+        form = new CreneauFormEdt
+        {
+            Id = cr.Id,
+            EnseignementId = cr.EnseignementId,
+            Jour = cr.Jour,
+            HeureDebutText = cr.HeureDebut.ToString("HH:mm"),
+            HeureFinText = cr.HeureFin.ToString("HH:mm"),
+            SalleId = cr.SalleId
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        if (form is null) return;
+        if (!TryParseHeure(form.HeureDebutText, out var hd) ||
+            !TryParseHeure(form.HeureFinText, out var hf))
+        {
+            formError = "Horaires invalides (format HH:mm).";
+            return;
+        }
+        if (form.EnseignementId == 0)
+        {
+            formError = "Choisissez un enseignement.";
+            return;
+        }
+
+        saving = true;
+        formError = null;
+        try
+        {
+            var f = new CreneauForm
+            {
+                Id = form.Id,
+                EnseignementId = form.EnseignementId,
+                Jour = form.Jour,
+                HeureDebut = hd,
+                HeureFin = hf,
+                SalleId = form.SalleId
+            };
+
+            if (form.Id is null) await EdtApi.CreateAsync(f);
+            else await EdtApi.UpdateAsync(form.Id.Value, f);
+
+            Toast.Success(form.Id is null ? "Créneau créé." : "Créneau modifié.");
+            form = null;
+            selected = null;
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            // Conflit RG-04 → RG-07 : message explicite
+            Fail(e, m => formError = m);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DeleteAsync(Creneau cr)
+    {
+        try
+        {
+            await EdtApi.DeleteAsync(cr.Id);
+            Toast.Success("Créneau supprimé.");
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => Toast.Warning(m));
+        }
+    }
+
+    private async Task PublierAsync()
+    {
+        saving = true;
+        try
+        {
+            var res = await EdtApi.PublierAsync(int.Parse(selClasse), int.Parse(selAnnee));
+            Toast.Success(res?.Message ?? "Emploi du temps publié.");
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => Toast.Warning(m));
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DepublierAsync()
+    {
+        saving = true;
+        try
+        {
+            var res = await EdtApi.DepublierAsync(int.Parse(selClasse), int.Parse(selAnnee));
+            Toast.Success(res?.Message ?? "Publication retirée.");
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => Toast.Warning(m));
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private void OpenAjustement(Creneau cr)
+    {
+        formError = null;
+        ajustCreneau = cr;
+        ajustForm = new AjustementFormEdt();
+    }
+
+    private async Task AjusterAsync()
+    {
+        if (ajustForm is null || ajustCreneau is null) return;
+        if (string.IsNullOrWhiteSpace(ajustForm.Motif))
+        {
+            formError = "Le motif est requis (RG-08).";
+            return;
+        }
+        if (ajustForm.Type == "Remplacement" && ajustForm.NouvelEnseignantId is null)
+        {
+            formError = "Désignez explicitement un remplaçant (RG-12).";
+            return;
+        }
+
+        saving = true;
+        formError = null;
+        try
+        {
+            var f = new AjustementForm
+            {
+                Type = ajustForm.Type,
+                Motif = ajustForm.Motif,
+                NouveauJour = string.IsNullOrWhiteSpace(ajustForm.NouveauJour) ? null : ajustForm.NouveauJour,
+                NouvelleHeureDebut = ParseHeureOrNull(ajustForm.NouvelleHeureDebutText),
+                NouvelleHeureFin = ParseHeureOrNull(ajustForm.NouvelleHeureFinText),
+                NouvelleSalleId = ajustForm.NouvelleSalleId,
+                NouvelEnseignantId = ajustForm.NouvelEnseignantId
+            };
+
+            await EdtApi.AjusterAsync(ajustCreneau.Id, f);
+            Toast.Success("Ajustement enregistré et tracé (RG-08).");
+            ajustForm = null;
+            ajustCreneau = null;
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => formError = m);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task SaveIndispoAsync()
+    {
+        if (indispoForm is null) return;
+        if (indispoForm.EnseignantId == 0)
+        {
+            formError = "Choisissez un enseignant.";
+            return;
+        }
+        saving = true;
+        formError = null;
+        try
+        {
+            await EdtApi.CreateIndisponibiliteAsync(indispoForm);
+            Toast.Success("Indisponibilité signalée (ET-04).");
+            indispoForm = null;
+            indisponibilites = await EdtApi.GetIndisponibilitesAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => formError = m);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task TraiterAsync(Indisponibilite i)
+    {
+        try
+        {
+            await EdtApi.TraiterIndisponibiliteAsync(i.Id);
+            Toast.Success("Indisponibilité marquée traitée.");
+            indisponibilites = await EdtApi.GetIndisponibilitesAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => Toast.Warning(m));
+        }
+    }
+
+    private async Task VoirImpactAsync(Indisponibilite i)
+    {
+        try
+        {
+            impact = await EdtApi.GetCreneauxIndisponibiliteAsync(i.Id);
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => Toast.Warning(m));
+        }
+    }
+
+    private static bool TryParseHeure(string? text, out TimeOnly time)
+    {
+        time = default;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        return TimeOnly.TryParse(text, out time);
+    }
+
+    private static TimeOnly? ParseHeureOrNull(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null : TimeOnly.TryParse(text, out var t) ? t : null;
+}
