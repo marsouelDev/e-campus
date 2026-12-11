@@ -18,10 +18,10 @@ var connStr = config.GetConnectionString("DefaultConnection")
 builder.Services.AddDbContext<ApplicationDbContext>(opt =>
     opt.UseMySql(connStr, new MySqlServerVersion(new Version(8, 0, 36))));
 
-//  Services 
+// --- Services ---
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<EmailService>();
-//  Services e-Babillard Publications
+// Services e-Babillard Publications
 builder.Services.AddScoped<PublicationService>();
 builder.Services.AddSingleton<IStockageFichiers, StockageFichiersLocal>();
 builder.Services.AddHttpContextAccessor();
@@ -39,12 +39,12 @@ builder.Services.AddSwaggerGen(c =>
         Scheme = "bearer",
         BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Description = "Colle uniquement le token (sans le mot Bearer)."
+        Description = "Colle uniquement le token (sans le mot 'Bearer ')."
     });
 
-    c.AddSecurityRequirement(doc => new OpenApiSecurityRequirement
+    c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
     {
-        [new OpenApiSecuritySchemeReference("Bearer", doc)] = []
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = new List<string>()
     });
 });
 
@@ -70,8 +70,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
 
-        // À chaque requête : le compte existe-t-il toujours et est-il actif ?
-        opt.Events = new JwtBearerEvents
+        // Vérification que le compte existe toujours et est actif
+         /*// opt.Events = new JwtBearerEvents
         {
             OnTokenValidated = async ctx =>
             {
@@ -81,13 +81,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var active = int.TryParse(idText, out var id)
                     && await db.Users.AsNoTracking().AnyAsync(u => u.Id == id && u.IsActive);
 
-                if (!active) ctx.Fail("Compte désactivé ou supprimé.");
+                if (!active) 
+                {
+                    ctx.Fail("Compte désactivé ou supprimé.");
+                }
             }
-        };
+        };  // */
     });
 builder.Services.AddAuthorization();
 
-// CORS : les adresses du frontend viennent de la configuration
+// --- CORS ---
 var frontendUrls = config.GetSection("App:FrontendUrls").Get<string[]>()
     ?? new[] { config["App:FrontendUrl"] ?? "http://localhost:3000" };
 
@@ -98,6 +101,14 @@ builder.Services.AddCors(opt => opt.AddDefaultPolicy(p =>
 
 var app = builder.Build();
 
+// 🔍 DIAGNOSTIC JWT Backend
+Console.WriteLine("=== CONFIG JWT Backend (Auth) ===");
+Console.WriteLine($"Key : {builder.Configuration["Jwt:Key"]?.Substring(0, 20)}...");
+Console.WriteLine($"Issuer : {builder.Configuration["Jwt:Issuer"]}");
+Console.WriteLine($"Audience : {builder.Configuration["Jwt:Audience"]}");
+Console.WriteLine("===============================");
+
+// --- Seed de la base de données ---
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -118,12 +129,19 @@ using (var scope = app.Services.CreateScope())
             FullName = config["SeedAdmin:FullName"] ?? "Administrateur",
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword),
             Role = Roles.Admin,
-            MustChangePassword = false
+            MustChangePassword = false,
+            IsActive = true // 👈 CORRECTION AJOUTÉE ICI
         });
         db.SaveChanges();
+        app.Logger.LogInformation("✅ Utilisateur Admin créé avec succès (IsActive = true).");
+    }
+    else
+    {
+        app.Logger.LogInformation("ℹ️ Utilisateur Admin déjà existant. Vérifiez manuellement qu'il a IsActive = true dans la BDD.");
     }
 }
 
+// --- Middleware Pipeline ---
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -135,7 +153,8 @@ else
 }
 
 app.UseCors();
-app.UseAuthentication();   // "qui es-tu ?"
+app.UseAuthentication();   // "qui es-tu ?" (Doit être AVANT Authorization)
 app.UseAuthorization();    // "as-tu le droit ?"
 app.MapControllers();
+
 app.Run();

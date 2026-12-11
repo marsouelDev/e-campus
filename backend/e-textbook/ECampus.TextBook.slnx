@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="ECampus.TextBook.API/ECampus.TextBook.API.csproj" />
+  <Project Path="ECampus.TextBook.Application/ECampus.TextBook.Application.csproj" />
+  <Project Path="ECampus.TextBook.Domain/ECampus.TextBook.Domain.csproj" />
+  <Project Path="ECampus.TextBook.Infrastructure/ECampus.TextBook.Infrastructure.csproj" />
+</Solution>
