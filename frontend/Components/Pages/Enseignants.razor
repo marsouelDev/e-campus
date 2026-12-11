@@ -1,0 +1,272 @@
+@page "/enseignants"
+@inject StructureService StructApi
+@inject ToastService Toast
+@inject AuthSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Enseignants · e-Campus</PageTitle>
+
+<RoleGuard Roles="@AcademieRoles.Manage">
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div class="me-auto">
+            <h1 class="h3 mb-0">Enseignants</h1>
+            <p class="text-muted small mb-0">Données pédagogiques : spécialités et statut permanent/vacataire (SP-05).</p>
+        </div>
+        <button class="btn btn-outline-secondary" @onclick="LoadAsync">
+            <Icon Name="refresh" Size="16" /> Actualiser
+        </button>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-6">
+                    <input class="form-control" placeholder="Rechercher un enseignant…"
+                           @bind="search" @bind:event="oninput" />
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" @bind="statutFilter">
+                        <option value="">Tous les statuts</option>
+                        <option value="Permanent">Permanent</option>
+                        <option value="Vacataire">Vacataire</option>
+                    </select>
+                </div>
+                <div class="col-md-3 text-md-end text-muted small">
+                    @Filtered().Count / @enseignants.Count enseignant(s)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (form is not null)
+    {
+        <EditForm Model="form" OnValidSubmit="SaveAsync" class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <DataAnnotationsValidator />
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label small">Enseignant</label>
+                        <input class="form-control" value="@current?.Nom" disabled />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Spécialités</label>
+                        <InputText class="form-control" @bind-Value="form.Specialites"
+                                   placeholder="Mathématiques, Informatique…" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small">Statut</label>
+                        <InputSelect class="form-select" @bind-Value="form.Statut">
+                            <option value="">—</option>
+                            <option value="Permanent">Permanent</option>
+                            <option value="Vacataire">Vacataire</option>
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-3 d-flex gap-2">
+                        <button class="btn btn-primary" type="submit" disabled="@saving">@(saving ? "…" : "Enregistrer")</button>
+                        <button class="btn btn-outline-secondary" type="button" @onclick="() => form = null">Annuler</button>
+                        @if (formError is not null)
+                        {
+                            <span class="text-danger small align-self-center">@formError</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </EditForm>
+    }
+
+    @if (charge is not null)
+    {
+        var cv = charge;
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <b>Charge de @cv.enseignant.Nom</b>
+                    <span class="badge @(cv.enSurcharge ? "text-bg-danger" : "text-bg-success")">
+                        @(cv.enSurcharge ? "Surcharge (PC-05)" : "Charge normale")
+                    </span>
+                    <button class="btn btn-sm btn-outline-secondary ms-auto" @onclick="() => charge = null">Fermer</button>
+                </div>
+                <div class="mb-2 small text-muted">
+                    @cv.heuresAffectees heures affectées — @cv.heuresDisponibles heures disponibles.
+                </div>
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Enseignement</th><th>Classe</th><th class="text-end">Heures</th></tr></thead>
+                    <tbody>
+                        @foreach (var d in cv.detail)
+                        {
+                            <tr>
+                                <td>@d.matiere</td>
+                                <td>@d.classe</td>
+                                <td class="text-end">@d.heures h</td>
+                            </tr>
+                        }
+                        @if (!cv.detail.Any())
+                        {
+                            <tr><td colspan="3" class="text-center text-muted">Aucun enseignement affecté.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    @if (loadError is not null)
+    {
+        <div class="alert alert-danger">@loadError</div>
+    }
+    else if (loading)
+    {
+        <div class="text-center text-muted py-5">
+            <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Matricule</th><th>Nom</th><th>Email</th>
+                            <th>Spécialités</th><th>Statut</th>
+                            <th class="text-center">Enseignements</th>
+                            <th class="text-end pe-3">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in Filtered())
+                        {
+                            <tr @key="t.UserId">
+                                <td class="ps-3 fw-semibold">@t.Matricule</td>
+                                <td>@t.Nom</td>
+                                <td class="small">@(t.Email ?? "—")</td>
+                                <td class="small">@(t.Specialites ?? "—")</td>
+                                <td>
+                                    @if (t.Statut == "Permanent")
+                                    {
+                                        <span class="badge rounded-pill text-bg-primary">Permanent</span>
+                                    }
+                                    else if (t.Statut == "Vacataire")
+                                    {
+                                        <span class="badge rounded-pill text-bg-warning">Vacataire</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill text-bg-light border">—</span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge rounded-pill text-bg-light border">@t.NbEnseignements</span>
+                                </td>
+                                <td class="text-end text-nowrap pe-3">
+                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEdit(t)">Modifier</button>
+                                    <button class="btn btn-sm btn-outline-info" @onclick="() => LoadCharge(t)">Charge</button>
+                                </td>
+                            </tr>
+                        }
+                        @if (Filtered().Count == 0)
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-5">
+                                    Aucun enseignant. Créez des comptes « Enseignant » dans la page Utilisateurs.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</RoleGuard>
+
+@code {
+    private List<Enseignant> enseignants = [];
+    private bool loading = true;
+    private string? loadError;
+    private string? search = "";
+    private string statutFilter = "";
+
+    private EnseignantForm? form;
+    private Enseignant? current;
+    private bool saving;
+    private string? formError;
+
+    private ChargeView? charge;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        loadError = null;
+        try
+        {
+            enseignants = await StructApi.GetEnseignantsAsync();
+        }
+        catch (ApiException e)
+        {
+            if (e.Status == HttpStatusCode.Unauthorized) Nav.NavigateTo("login", replace: true);
+            else loadError = e.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private List<Enseignant> Filtered()
+    {
+        var q = search?.Trim() ?? "";
+        return enseignants
+            .Where(t => statutFilter == "" || t.Statut == statutFilter)
+            .Where(t => q == "" ||
+                t.Nom.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                (t.Email?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (t.Specialites?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                t.Matricule.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private void OpenEdit(Enseignant t)
+    {
+        formError = null;
+        current = t;
+        form = new EnseignantForm { Specialites = t.Specialites, Statut = t.Statut };
+    }
+
+    private async Task SaveAsync()
+    {
+        if (form is null || current is null) return;
+        saving = true;
+        formError = null;
+        try
+        {
+            await StructApi.UpdateEnseignantAsync(current.UserId, form.Specialites, form.Statut);
+            Toast.Success($"{current.Nom} mis à jour.");
+            form = null;
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            if (e.Status == HttpStatusCode.Unauthorized) Nav.NavigateTo("login", replace: true);
+            else formError = e.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task LoadCharge(Enseignant t)
+    {
+        try
+        {
+            charge = await StructApi.GetSurchargesAsync(t.UserId);
+        }
+        catch (ApiException e)
+        {
+            Toast.Warning(e.Message);
+        }
+    }
+}

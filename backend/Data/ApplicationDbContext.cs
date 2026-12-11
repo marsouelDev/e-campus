@@ -28,6 +28,26 @@ public class ApplicationDbContext : DbContext
     public DbSet<Periode> Periodes => Set<Periode>();
     public DbSet<Journal> Journals => Set<Journal>();
 
+    // --- e-Académie Sprint 2 : structure pédagogique ---
+    public DbSet<Filiere> Filieres => Set<Filiere>();
+    public DbSet<Niveau> Niveaux => Set<Niveau>();
+    public DbSet<UniteEnseignement> UnitesEnseignement => Set<UniteEnseignement>();
+    public DbSet<Matiere> Matieres => Set<Matiere>();
+    public DbSet<Salle> Salles => Set<Salle>();
+    public DbSet<Inscription> Inscriptions => Set<Inscription>();
+
+    // --- e-Académie Sprint 3 : programmation et affectations ---
+    public DbSet<Enseignement> Enseignements => Set<Enseignement>();
+    public DbSet<Affectation> Affectations => Set<Affectation>();
+
+    // --- e-Académie Sprint 4 : emplois du temps ---
+    public DbSet<Creneau> Creneaux => Set<Creneau>();
+    public DbSet<Indisponibilite> Indisponibilites => Set<Indisponibilite>();
+    public DbSet<Ajustement> Ajustements => Set<Ajustement>();
+
+    // --- e-Académie Sprint 5 : ressources pédagogiques ---
+    public DbSet<RessourcePedagogique> RessourcesPedagogiques => Set<RessourcePedagogique>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<User>(e =>
@@ -88,6 +108,132 @@ public class ApplicationDbContext : DbContext
             e.HasIndex(a => a.Libelle).IsUnique();
             e.HasMany(a => a.Periodes).WithOne(p => p.AnneeAcademique)
                 .HasForeignKey(p => p.AnneeAcademiqueId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // --- e-Académie Sprint 2 : structure pédagogique ---
+        b.Entity<Filiere>(e =>
+        {
+            e.HasIndex(f => f.Code).IsUnique();
+        });
+
+        b.Entity<Niveau>(e =>
+        {
+            e.HasIndex(n => new { n.FiliereId, n.Code }).IsUnique();
+            e.HasOne(n => n.Filiere).WithMany(f => f.Niveaux)
+                .HasForeignKey(n => n.FiliereId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<UniteEnseignement>(e =>
+        {
+            e.HasIndex(u => u.Code).IsUnique();
+        });
+
+        b.Entity<Matiere>(e =>
+        {
+            e.HasIndex(m => m.Code).IsUnique();
+            e.HasOne(m => m.UniteEnseignement).WithMany(u => u.Matieres)
+                .HasForeignKey(m => m.UniteEnseignementId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<Salle>(e =>
+        {
+            e.HasIndex(s => s.Code).IsUnique();
+        });
+
+        b.Entity<Inscription>(e =>
+        {
+            // RG-11 : une seule classe par étudiant et par année académique
+            e.HasIndex(i => new { i.EtudiantId, i.AnneeAcademiqueId }).IsUnique();
+            e.HasOne(i => i.Etudiant).WithMany()
+                .HasForeignKey(i => i.EtudiantId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(i => i.Classe).WithMany(c => c.Inscriptions)
+                .HasForeignKey(i => i.ClasseId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(i => i.AnneeAcademique).WithMany()
+                .HasForeignKey(i => i.AnneeAcademiqueId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Rattachements de la classe (SP-02, colonnes nullables = additif)
+        b.Entity<Classe>(e =>
+        {
+            e.HasOne(c => c.FiliereRef).WithMany(f => f.Classes)
+                .HasForeignKey(c => c.FiliereId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(c => c.NiveauRef).WithMany()
+                .HasForeignKey(c => c.NiveauId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(c => c.AnneeAcademique).WithMany()
+                .HasForeignKey(c => c.AnneeAcademiqueId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // --- e-Académie Sprint 3 : programmation et affectations ---
+        b.Entity<Enseignement>(e =>
+        {
+            // Une seule programmation d'une matière dans une classe pour une période
+            e.HasIndex(x => new { x.MatiereId, x.ClasseId, x.AnneeAcademiqueId, x.PeriodeId }).IsUnique();
+            e.HasOne(x => x.Matiere).WithMany()
+                .HasForeignKey(x => x.MatiereId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Classe).WithMany()
+                .HasForeignKey(x => x.ClasseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.AnneeAcademique).WithMany()
+                .HasForeignKey(x => x.AnneeAcademiqueId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Periode).WithMany()
+                .HasForeignKey(x => x.PeriodeId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.EnseignantResponsable).WithMany()
+                .HasForeignKey(x => x.EnseignantResponsableId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<Affectation>(e =>
+        {
+            e.HasIndex(a => new { a.EnseignementId, a.EnseignantId, a.IsActive });
+            e.HasOne(a => a.Enseignement).WithMany(x => x.Affectations)
+                .HasForeignKey(a => a.EnseignementId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(a => a.Enseignant).WithMany(t => t.Affectations)
+                .HasForeignKey(a => a.EnseignantId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // --- e-Académie Sprint 4 : emplois du temps ---
+        b.Entity<Creneau>(e =>
+        {
+            e.HasIndex(c => new { c.ClasseId, c.Jour });
+            e.HasIndex(c => new { c.SalleId, c.Jour });
+            e.HasOne(c => c.Enseignement).WithMany(x => x.Creneaux)
+                .HasForeignKey(c => c.EnseignementId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(c => c.Classe).WithMany()
+                .HasForeignKey(c => c.ClasseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.Salle).WithMany()
+                .HasForeignKey(c => c.SalleId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<Indisponibilite>(e =>
+        {
+            e.HasIndex(i => i.EnseignantId);
+            e.HasOne(i => i.Enseignant).WithMany(t => t.Indisponibilites)
+                .HasForeignKey(i => i.EnseignantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Ajustement>(e =>
+        {
+            e.HasIndex(a => a.CreneauId);
+            e.HasOne(a => a.Creneau).WithMany()
+                .HasForeignKey(a => a.CreneauId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(a => a.Auteur).WithMany()
+                .HasForeignKey(a => a.AuteurId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(a => a.AncienneSalle).WithMany()
+                .HasForeignKey(a => a.AncienneSalleId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(a => a.NouvelleSalle).WithMany()
+                .HasForeignKey(a => a.NouvelleSalleId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(a => a.AncienEnseignant).WithMany()
+                .HasForeignKey(a => a.AncienEnseignantId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(a => a.NouvelEnseignant).WithMany()
+                .HasForeignKey(a => a.NouvelEnseignantId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // --- e-Académie Sprint 5 : ressources pédagogiques ---
+        b.Entity<RessourcePedagogique>(e =>
+        {
+            e.HasIndex(r => r.EnseignementId);
+            e.HasOne(r => r.Enseignement).WithMany(x => x.Ressources)
+                .HasForeignKey(r => r.EnseignementId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(r => r.Auteur).WithMany()
+                .HasForeignKey(r => r.AuteurId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
