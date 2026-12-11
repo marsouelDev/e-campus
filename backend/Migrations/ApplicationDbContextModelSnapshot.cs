@@ -109,6 +109,36 @@ namespace Backend.Migrations
                     b.ToTable("Classes");
                 });
 
+            modelBuilder.Entity("Backend.Models.Commentaire", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AuteurId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Contenu")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("DatePublication")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("SeanceId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuteurId");
+
+                    b.HasIndex("SeanceId");
+
+                    b.ToTable("Commentaires");
+                });
+
             modelBuilder.Entity("Backend.Models.ParentProfile", b =>
                 {
                     b.Property<int>("UserId")
@@ -227,6 +257,58 @@ namespace Backend.Migrations
                     b.HasIndex("Statut", "DatePublication");
 
                     b.ToTable("Publications");
+                });
+
+            modelBuilder.Entity("Backend.Models.Seance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClasseId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Contenu")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CreeLe")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("EnseignantId")
+                        .HasColumnType("int");
+
+                    b.Property<TimeSpan>("HeureDebut")
+                        .HasColumnType("time(6)");
+
+                    b.Property<TimeSpan>("HeureFin")
+                        .HasColumnType("time(6)");
+
+                    b.Property<Guid?>("MatiereId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("ModifieLe")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TravailDonne")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClasseId", "Date");
+
+                    b.HasIndex("EnseignantId", "Date");
+
+                    b.ToTable("Seances");
                 });
 
             modelBuilder.Entity("Backend.Models.StudentProfile", b =>
@@ -351,6 +433,25 @@ namespace Backend.Migrations
                     b.Navigation("Publication");
                 });
 
+            modelBuilder.Entity("Backend.Models.Commentaire", b =>
+                {
+                    b.HasOne("Backend.Models.User", "Auteur")
+                        .WithMany()
+                        .HasForeignKey("AuteurId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Models.Seance", "Seance")
+                        .WithMany("Commentaires")
+                        .HasForeignKey("SeanceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Auteur");
+
+                    b.Navigation("Seance");
+                });
+
             modelBuilder.Entity("Backend.Models.ParentProfile", b =>
                 {
                     b.HasOne("Backend.Models.User", "User")
@@ -403,6 +504,25 @@ namespace Backend.Migrations
                     b.Navigation("Auteur");
                 });
 
+            modelBuilder.Entity("Backend.Models.Seance", b =>
+                {
+                    b.HasOne("Backend.Models.Classe", "Classe")
+                        .WithMany()
+                        .HasForeignKey("ClasseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Models.User", "Enseignant")
+                        .WithMany()
+                        .HasForeignKey("EnseignantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Classe");
+
+                    b.Navigation("Enseignant");
+                });
+
             modelBuilder.Entity("Backend.Models.StudentProfile", b =>
                 {
                     b.HasOne("Backend.Models.Classe", "Classe")
@@ -447,6 +567,11 @@ namespace Backend.Migrations
                     b.Navigation("Ciblages");
 
                     b.Navigation("PiecesJointes");
+                });
+
+            modelBuilder.Entity("Backend.Models.Seance", b =>
+                {
+                    b.Navigation("Commentaires");
                 });
 
             modelBuilder.Entity("Backend.Models.StudentProfile", b =>

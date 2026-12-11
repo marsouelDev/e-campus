@@ -21,6 +21,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(opt =>
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<EmailService>();
 builder.Services.AddScoped<PublicationService>();
+builder.Services.AddScoped<SeanceService>();
 builder.Services.AddScoped<UserImportService>();
 builder.Services.AddSingleton<IStockageFichiers, StockageFichiersLocal>();
 builder.Services.AddHttpContextAccessor();

@@ -23,6 +23,10 @@ public class ApplicationDbContext : DbContext
     public DbSet<Ciblage> Ciblages => Set<Ciblage>();
     public DbSet<PieceJointe> PiecesJointes => Set<PieceJointe>();
 
+    // DbSets pour e-TextBook
+    public DbSet<Seance> Seances => Set<Seance>();
+    public DbSet<Commentaire> Commentaires => Set<Commentaire>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<User>(e =>
@@ -75,6 +79,30 @@ public class ApplicationDbContext : DbContext
         b.Entity<PieceJointe>(e =>
         {
             e.HasIndex(pj => pj.PublicationId);
+        });
+
+        // Configurations pour e-TextBook
+        b.Entity<Seance>(e =>
+        {
+            e.HasIndex(s => new { s.ClasseId, s.Date });
+            e.HasIndex(s => new { s.EnseignantId, s.Date });
+
+            e.HasOne(s => s.Classe).WithMany()
+                .HasForeignKey(s => s.ClasseId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(s => s.Enseignant).WithMany()
+                .HasForeignKey(s => s.EnseignantId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Commentaire>(e =>
+        {
+            e.HasIndex(c => c.SeanceId);
+
+            e.HasOne(c => c.Seance).WithMany(s => s.Commentaires)
+                .HasForeignKey(c => c.SeanceId).OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(c => c.Auteur).WithMany()
+                .HasForeignKey(c => c.AuteurId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

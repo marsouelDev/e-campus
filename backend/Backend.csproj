@@ -8,6 +8,12 @@
     <NoWarn>$(NoWarn);CS8602</NoWarn>
   </PropertyGroup>
 
+  <!-- Le module e-TextBook est intégré au backend principal : on ignore les anciens dossiers de build séparés. -->
+  <ItemGroup>
+    <Compile Remove="e-textbook\**\*.cs" />
+    <None Remove="e-textbook\**\*" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
