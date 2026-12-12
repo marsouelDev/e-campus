@@ -1,0 +1,782 @@
+@page "/classes"
+@using System.Net
+@inject ClassService ClassApi
+@inject ToastService Toast
+@inject AuthSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Classes · e-Campus</PageTitle>
+
+<style>
+    .cl-page {
+        --k-surface: #ffffff;
+        --k-alt: #fafbfd;
+        --k-head: #f7f8fb;
+        --k-hover: #eef3fb;
+        --k-row-hover: #fafbfd;
+        --k-border: #e1e6ef;
+        --k-line: #eef1f6;
+        --k-text: #1b1f27;
+        --k-muted: #6b7488;
+        --k-soft: #b7bfcd;
+        --k-primary: #2f5496;
+        --k-btn: #1f3864;
+        --k-btn-hover: #2a4a85;
+        --k-on-btn: #ffffff;
+        --k-chip: #f3f5f9;
+        --k-ok-bg: #e3f6ec;
+        --k-ok: #1f8f5f;
+        --k-ko-bg: #fde8e8;
+        --k-ko: #c93b3b;
+        --k-skel: #e3e9f2;
+        color: var(--k-text);
+        color-scheme: light;
+    }
+
+    html.dark .cl-page,
+    html[data-bs-theme="dark"] .cl-page {
+        --k-surface: #161c2b;
+        --k-alt: #121827;
+        --k-head: #121827;
+        --k-hover: #232c42;
+        --k-row-hover: #1b2236;
+        --k-border: #2a3346;
+        --k-line: #232c42;
+        --k-text: #e6eaf2;
+        --k-muted: #9aa6bf;
+        --k-soft: #55607a;
+        --k-primary: #8fb0ff;
+        --k-btn: #8fb0ff;
+        --k-btn-hover: #a8c1ff;
+        --k-on-btn: #0f1420;
+        --k-chip: #1c2538;
+        --k-ok-bg: rgba(62, 207, 142, 0.15);
+        --k-ok: #3ecf8e;
+        --k-ko-bg: rgba(255, 138, 138, 0.15);
+        --k-ko: #ff8a8a;
+        --k-skel: #1c2538;
+        color-scheme: dark;
+    }
+
+    .cl-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .cl-title {
+        font-size: 1.4rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .cl-subtitle {
+        margin-top: 0.25rem;
+        font-size: 0.85rem;
+        color: var(--k-muted);
+    }
+
+    .cl-btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.6rem 1rem;
+        border: 0;
+        border-radius: 0.5rem;
+        cursor: pointer;
+        background: var(--k-btn);
+        color: var(--k-on-btn);
+        font-size: 0.8rem;
+        font-weight: 600;
+        font-family: inherit;
+    }
+
+    .cl-btn-primary:hover {
+        background: var(--k-btn-hover);
+    }
+
+    .cl-alert {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 0.9rem;
+        border-radius: 0.5rem;
+        background: var(--k-ko-bg);
+        color: var(--k-ko);
+        font-size: 0.8rem;
+    }
+
+    .cl-alert span {
+        margin-right: auto;
+    }
+
+    .cl-alert button {
+        padding: 0.35rem 0.75rem;
+        border-radius: 0.5rem;
+        cursor: pointer;
+        border: 1px solid var(--k-ko);
+        background: var(--k-surface);
+        color: var(--k-ko);
+        font-size: 0.75rem;
+        font-weight: 600;
+        font-family: inherit;
+    }
+
+    .cl-card {
+        overflow: hidden;
+        background: var(--k-surface);
+        border: 1px solid var(--k-border);
+        border-radius: 0.75rem;
+        box-shadow: 0 1px 3px rgba(31, 56, 100, 0.05);
+    }
+
+    .cl-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        padding: 1rem;
+    }
+
+    .cl-search {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex: 0 1 280px;
+        min-width: 200px;
+        height: 38px;
+        padding: 0 0.75rem;
+        background: var(--k-alt);
+        color: var(--k-muted);
+        border: 1px solid var(--k-border);
+        border-radius: 0.5rem;
+    }
+
+    .cl-search:focus-within {
+        border-color: var(--k-primary);
+        background: var(--k-surface);
+    }
+
+    .cl-search input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--k-text);
+        font-size: 0.8rem;
+        font-family: inherit;
+    }
+
+    .cl-search input::placeholder {
+        color: var(--k-muted);
+    }
+
+    .cl-select {
+        height: 38px;
+        padding: 0 0.75rem;
+        cursor: pointer;
+        background: var(--k-alt);
+        color: var(--k-text);
+        border: 1px solid var(--k-border);
+        border-radius: 0.5rem;
+        font-size: 0.8rem;
+        font-family: inherit;
+        outline: 0;
+    }
+
+    .cl-select:focus {
+        border-color: var(--k-primary);
+    }
+
+    .cl-select option {
+        background: var(--k-surface);
+        color: var(--k-text);
+    }
+
+    .cl-scroll {
+        overflow-x: auto;
+    }
+
+    .cl-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8rem;
+        color: var(--k-text);
+    }
+
+    .cl-table th {
+        padding: 12px 16px;
+        text-align: left;
+        white-space: nowrap;
+        background: var(--k-head);
+        color: var(--k-muted);
+        border-bottom: 1px solid var(--k-line);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    .cl-table td {
+        padding: 13px 16px;
+        vertical-align: middle;
+        border-top: 1px solid var(--k-line);
+    }
+
+    .cl-table tbody tr:first-child td {
+        border-top: 0;
+    }
+
+    .cl-table tbody tr:hover {
+        background: var(--k-row-hover);
+    }
+
+    .cl-table .c {
+        text-align: center;
+    }
+
+    .cl-table .r {
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .cl-code {
+        font-weight: 700;
+        color: var(--k-primary);
+    }
+
+    .cl-strong {
+        font-weight: 600;
+    }
+
+    .cl-muted {
+        color: var(--k-muted);
+    }
+
+    .cl-empty {
+        padding: 2.5rem 1rem !important;
+        text-align: center;
+        color: var(--k-muted);
+    }
+
+    .cl-count {
+        display: inline-block;
+        min-width: 28px;
+        padding: 0.1rem 0.5rem;
+        text-align: center;
+        background: var(--k-chip);
+        border: 1px solid var(--k-border);
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .cl-pill {
+        display: inline-block;
+        padding: 0.15rem 0.65rem;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .cl-pill.ok {
+        background: var(--k-ok-bg);
+        color: var(--k-ok);
+    }
+
+    .cl-pill.ko {
+        background: var(--k-ko-bg);
+        color: var(--k-ko);
+    }
+
+    .cl-icon {
+        display: inline-grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        cursor: pointer;
+        color: var(--k-muted);
+        transition: background 0.15s, color 0.15s;
+    }
+
+    .cl-icon:hover {
+        background: var(--k-hover);
+        color: var(--k-primary);
+    }
+
+    .cl-icon.danger:hover {
+        background: var(--k-ko-bg);
+        color: var(--k-ko);
+    }
+
+    .cl-icon.locked {
+        cursor: default;
+        color: var(--k-soft);
+    }
+
+    .cl-icon.locked:hover {
+        background: transparent;
+        color: var(--k-soft);
+    }
+
+    .cl-toggle {
+        border-radius: 50%;
+        color: var(--k-soft);
+    }
+
+    .cl-toggle.on {
+        color: var(--k-ok);
+    }
+
+    .cl-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.8rem 1rem;
+        border-top: 1px solid var(--k-line);
+    }
+
+    .cl-foot-info {
+        font-size: 0.75rem;
+        color: var(--k-muted);
+    }
+
+    .cl-pager {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .cl-pbtn {
+        min-width: 34px;
+        height: 32px;
+        padding: 0 0.75rem;
+        cursor: pointer;
+        background: var(--k-surface);
+        color: var(--k-text);
+        border: 1px solid var(--k-border);
+        border-radius: 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        font-family: inherit;
+    }
+
+    .cl-pbtn:hover:not(:disabled):not(.active) {
+        background: var(--k-hover);
+    }
+
+    .cl-pbtn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    .cl-pbtn.num {
+        padding: 0;
+    }
+
+    .cl-pbtn.active {
+        background: var(--k-btn);
+        border-color: var(--k-btn);
+        color: var(--k-on-btn);
+    }
+
+    .cl-skel {
+        display: block;
+        border-radius: 0.375rem;
+        background: var(--k-skel);
+        animation: cl-pulse 1.4s ease-in-out infinite;
+    }
+
+    @@keyframes cl-pulse {
+        50% {
+            opacity: 0.5;
+        }
+    }
+
+    @@media (max-width: 639.98px) {
+        .cl-btn-primary {
+            width: 100%;
+        }
+
+        .cl-search,
+        .cl-select {
+            flex: 1 1 100%;
+        }
+
+        .cl-foot {
+            justify-content: center;
+        }
+    }
+</style>
+
+<div class="cl-page">
+    <RoleGuard Roles="@Roles.AdminOnlyCsv">
+
+        @*  En-tête  *@
+        <div class="cl-head">
+            <div>
+                <div class="cl-title">Gestion des classes</div>
+                <div class="cl-subtitle">Gérez les classes de l'établissement et activez ou désactivez-les.</div>
+            </div>
+            <button type="button" class="cl-btn-primary" @onclick="OpenCreate">
+                <Icon Name="plus" Size="16" /> Nouvelle classe
+            </button>
+        </div>
+
+        @if (loadError is not null)
+        {
+            <div class="cl-alert" role="alert">
+                <span>@loadError</span>
+                <button type="button" @onclick="() => LoadAsync()">Réessayer</button>
+            </div>
+        }
+        else if (loading)
+        {
+            @*  Skeleton  *@
+            <div class="cl-card" role="status" aria-busy="true" aria-label="Chargement">
+                <div class="cl-toolbar">
+                    <span class="cl-skel" style="height:38px;width:280px;max-width:100%"></span>
+                    <span class="cl-skel" style="height:38px;width:170px"></span>
+                </div>
+                <div class="cl-scroll">
+                    <table class="cl-table">
+                        <thead>
+                            <tr>
+                                @foreach (var h in Columns)
+                                {
+                                    <th>@h</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < 6; i++)
+                            {
+                                <tr>
+                                    @for (var j = 0; j < Columns.Length; j++)
+                                    {
+                                        <td>
+                                            <span class="cl-skel"
+                                                  style="height:14px;min-width:36px;width:@(SkelWidths[(i + j) % SkelWidths.Length])%"></span>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="cl-foot">
+                    <span class="cl-skel" style="height:12px;width:120px"></span>
+                    <span class="cl-skel" style="height:32px;width:190px"></span>
+                </div>
+            </div>
+        }
+        else
+        {
+            var filtered = FilteredClasses();
+            var total = filtered.Count;
+            var pages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
+            if (page > pages) page = pages;
+            var rows = filtered.Skip((page - 1) * PageSize).Take(PageSize).ToList();
+            var from = total == 0 ? 0 : (page - 1) * PageSize + 1;
+            var to = Math.Min(page * PageSize, total);
+
+            <div class="cl-card">
+
+                @*  Filtres  *@
+                <div class="cl-toolbar">
+                    <div class="cl-search">
+                        <Icon Name="search" Size="16" />
+                        <input placeholder="Filtrer par code ou libellé…" @bind="Search" @bind:event="oninput" />
+                    </div>
+                    <select class="cl-select" @bind="StatusFilter">
+                        <option value="">Toutes les classes</option>
+                        <option value="active">Actives uniquement</option>
+                        <option value="inactive">Inactives uniquement</option>
+                    </select>
+                </div>
+
+                @*  Tableau  *@
+                <div class="cl-scroll">
+                    <table class="cl-table">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>Libellé</th>
+                                <th>Niveau</th>
+                                <th>Filière</th>
+                                <th class="c">Étudiants</th>
+                                <th>Statut</th>
+                                <th class="c">Activation</th>
+                                <th class="r">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in rows)
+                            {
+                                <tr @key="c.Id">
+                                    <td><span class="cl-code">@c.Code</span></td>
+                                    <td class="cl-strong">@c.Libelle</td>
+                                    <td class="cl-muted">@(c.Niveau ?? "—")</td>
+                                    <td class="cl-muted">@(c.Filiere ?? "—")</td>
+                                    <td class="c"><span class="cl-count">@c.NbEtudiants</span></td>
+                                    <td>
+                                        @if (c.IsActive)
+                                        {
+                                            <span class="cl-pill ok">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="cl-pill ko">Inactive</span>
+                                        }
+                                    </td>
+                                    <td class="c">
+                                        <button type="button" class="cl-icon cl-toggle @(c.IsActive ? "on" : "")"
+                                                title="@(c.IsActive ? "Désactiver" : "Réactiver")"
+                                                aria-label="@(c.IsActive ? "Désactiver" : "Réactiver") la classe @c.Code"
+                                                @onclick="() => ToggleActiveAsync(c)">
+                                            <Icon Name="@(c.IsActive ? "check-circle" : "circle")" Size="20" />
+                                        </button>
+                                    </td>
+                                    <td class="r">
+                                        <button type="button" class="cl-icon" title="Modifier" aria-label="Modifier"
+                                                @onclick="() => OpenEdit(c)">
+                                            <Icon Name="edit" Size="17" />
+                                        </button>
+                                        @if (c.NbEtudiants == 0)
+                                        {
+                                            <button type="button" class="cl-icon danger" title="Supprimer" aria-label="Supprimer"
+                                                    @onclick="() => toDelete = c">
+                                                <Icon Name="trash" Size="17" />
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="cl-icon locked"
+                                                  title="Suppression impossible : des étudiants sont dans cette classe">
+                                                <Icon Name="lock" Size="17" />
+                                            </span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+
+                            @if (rows.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="8" class="cl-empty">Aucune classe trouvée.</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @*  Pagination  *@
+                <div class="cl-foot">
+                    <span class="cl-foot-info">
+                        Affichage @from–@to sur @total classe@(total > 1 ? "s" : "")
+                    </span>
+
+                    <div class="cl-pager">
+                        <button type="button" class="cl-pbtn" disabled="@(page <= 1)"
+                                @onclick="() => GoTo(page - 1)">Précédent</button>
+
+                        @foreach (var p in PageWindow(pages))
+                        {
+                            var target = p;
+                            <button type="button" class="cl-pbtn num @(p == page ? "active" : "")"
+                                    aria-current="@(p == page ? "page" : null)" @onclick="() => GoTo(target)">@p</button>
+                        }
+
+                        <button type="button" class="cl-pbtn" disabled="@(page >= pages)"
+                                @onclick="() => GoTo(page + 1)">Suivant</button>
+                    </div>
+                </div>
+            </div>
+        }
+    </RoleGuard>
+</div>
+
+@if (form is not null)
+{
+    <ClassFormModal Form="form" Busy="saving" Error="@formError" OnSave="SaveAsync" OnCancel="CloseForm" />
+}
+
+<ConfirmModal Show="@(toDelete is not null)" Title="Supprimer la classe" ConfirmText="Supprimer" Busy="busyAction"
+              OnConfirm="DeleteAsync" OnCancel="() => toDelete = null">
+    Supprimer définitivement la classe <b>@toDelete?.Code</b> (@toDelete?.Libelle) ?
+    Cette action est irréversible.
+</ConfirmModal>
+
+@code {
+    private const int PageSize = 8;
+
+    private static readonly string[] Columns =
+        ["Code", "Libellé", "Niveau", "Filière", "Étudiants", "Statut", "Activation", "Actions"];
+    private static readonly int[] SkelWidths = [70, 85, 55, 75, 60, 90, 50];
+
+    private List<ClasseResponse> classes = [];
+    private bool loading = true;
+    private string? loadError;
+
+    // Filtres : on revient à la page 1 dès qu'un filtre change
+    private int page = 1;
+    private string search = "";
+    private string statusFilter = "";
+    private string Search { get => search; set { search = value; page = 1; } }
+    private string StatusFilter { get => statusFilter; set { statusFilter = value; page = 1; } }
+
+    private ClassForm? form;
+    private bool saving;
+    private string? formError;
+
+    private ClasseResponse? toDelete;
+    private bool busyAction;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private List<ClasseResponse> FilteredClasses()
+    {
+        var q = search.Trim();
+        return classes
+            .Where(c => statusFilter switch
+            {
+                "active" => c.IsActive,
+                "inactive" => !c.IsActive,
+                _ => true
+            })
+            .Where(c => q == ""
+                || c.Code.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || c.Libelle.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (c.Filiere?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))
+            .ToList();
+    }
+
+    //  Pagination 
+    private void GoTo(int p) => page = Math.Max(1, p);
+
+    private IEnumerable<int> PageWindow(int pages)
+    {
+        var start = Math.Max(1, Math.Min(page - 2, pages - 4));
+        var end = Math.Min(pages, start + 4);
+        return Enumerable.Range(start, end - start + 1);
+    }
+
+    // silent = true  recharge sans réafficher le skeleton (après une action)
+    private async Task LoadAsync(bool silent = false)
+    {
+        if (!silent) loading = true;
+        loadError = null;
+        try
+        {
+            classes = await ClassApi.GetAllAsync(actives: false);
+        }
+        catch (ApiException e)
+        {
+            Fail(e, message => loadError = message);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void Fail(ApiException e, Action<string> show)
+    {
+        if (e.Status == HttpStatusCode.Unauthorized)
+            Nav.NavigateTo("login", replace: true);
+        else
+            show(e.Message);
+    }
+
+    private void OpenCreate()
+    {
+        formError = null;
+        form = new ClassForm();
+    }
+
+    private void OpenEdit(ClasseResponse c)
+    {
+        formError = null;
+        form = ClassForm.From(c);
+    }
+
+    private void CloseForm() => form = null;
+
+    private async Task SaveAsync()
+    {
+        if (form is null) return;
+        saving = true;
+        formError = null;
+        try
+        {
+            if (form.IsEdit)
+            {
+                await ClassApi.UpdateAsync(form.Id!.Value, form);
+                Toast.Success($"La classe « {form.Code} » a été modifiée.");
+            }
+            else
+            {
+                await ClassApi.CreateAsync(form);
+                Toast.Success($"La classe « {form.Code} » a été créée.");
+            }
+            form = null;
+            await LoadAsync(silent: true);
+        }
+        catch (ApiException e)
+        {
+            Fail(e, message => formError = message);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task ToggleActiveAsync(ClasseResponse c)
+    {
+        var edit = ClassForm.From(c);
+        edit.IsActive = !c.IsActive;
+        try
+        {
+            await ClassApi.UpdateAsync(c.Id, edit);
+            Toast.Success($"La classe « {c.Code} » est maintenant {(edit.IsActive ? "active" : "inactive")}.");
+            await LoadAsync(silent: true);
+        }
+        catch (ApiException e)
+        {
+            Toast.Warning(e.Message);
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (toDelete is null) return;
+        busyAction = true;
+        try
+        {
+            await ClassApi.DeleteAsync(toDelete.Id);
+            Toast.Success($"La classe « {toDelete.Code} » a été supprimée.");
+            toDelete = null;
+            await LoadAsync(silent: true);
+        }
+        catch (ApiException e)
+        {
+            Toast.Warning(e.Message);
+            toDelete = null;
+        }
+        finally
+        {
+            busyAction = false;
+        }
+    }
+}

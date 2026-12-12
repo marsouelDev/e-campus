@@ -1,0 +1,79 @@
+@inject ToastService ToastService
+@implements IDisposable
+
+<div class="app-toast-stack" aria-live="polite">
+    @foreach (var toast in toasts)
+    {
+        <div @key="toast" class="app-toast @(toast.Warning ? "is-warning" : "")" role="alert" aria-atomic="true"
+             style="--duration: @(DurationSeconds)s;">
+
+            <span class="app-toast__icon" aria-hidden="true">
+                @if (toast.Warning)
+                {
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 8v5M12 17h.01" />
+                    </svg>
+                }
+                else
+                {
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 13l4 4L19 7" />
+                    </svg>
+                }
+            </span>
+
+            <div class="app-toast__content">
+                <div class="app-toast__title">@(toast.Warning ? "Attention" : "Succès")</div>
+                <div class="app-toast__message">@toast.Message</div>
+            </div>
+
+            <button type="button" class="app-toast__close" @onclick="() => Remove(toast)" aria-label="Fermer">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"
+                     stroke-linecap="round">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+
+            <div class="app-toast__progress"></div>
+        </div>
+    }
+</div>
+
+@code {
+    private readonly List<ToastMessage> toasts = [];
+    private readonly CancellationTokenSource cts = new();
+    private const int DurationSeconds = 10;
+
+    protected override void OnInitialized() => ToastService.OnShow += HandleShow;
+
+    private void HandleShow(ToastMessage toast)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            toasts.Add(toast);
+            StateHasChanged();
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(DurationSeconds), cts.Token);
+                Remove(toast);
+            }
+            catch (TaskCanceledException) { }
+        });
+    }
+
+    private void Remove(ToastMessage toast)
+    {
+        if (toasts.Remove(toast))
+            StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        ToastService.OnShow -= HandleShow;
+        cts.Cancel();
+        cts.Dispose();
+    }
+}

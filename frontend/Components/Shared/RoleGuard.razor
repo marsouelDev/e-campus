@@ -1,5 +1,5 @@
 @* Réserve une partie de page à certains rôles. L'API reste la vraie barrière. *@
-<AuthorizeView Roles="@Roles" Context="_">
+<AuthorizeView Roles="@Roles">
     <Authorized>@ChildContent</Authorized>
     <NotAuthorized>
         <div class="alert alert-warning">Accès réservé : vous n'avez pas les droits nécessaires.</div>

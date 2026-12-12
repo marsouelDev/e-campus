@@ -6,25 +6,37 @@ using Backend.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 // --- MySQL ---
 var connStr = config.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException(
-        "ConnectionStrings:DefaultConnection est manquante (docker-compose, .env ou user-secrets).");
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection est manquante.");
 builder.Services.AddDbContext<ApplicationDbContext>(opt =>
     opt.UseMySql(connStr, new MySqlServerVersion(new Version(8, 0, 36))));
 
 // --- Services ---
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<EmailService>();
-builder.Services.AddControllers();
+builder.Services.AddScoped<PublicationService>();
+builder.Services.AddScoped<SeanceService>();
+builder.Services.AddScoped<UserImportService>();
+builder.Services.AddSingleton<IStockageFichiers, StockageFichiersLocal>();
+builder.Services.AddHttpContextAccessor();
+
+// ✅ Controllers avec JsonStringEnumConverter GLOBAL
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(
+            new System.Text.Json.Serialization.JsonStringEnumConverter());
+    });
+
 builder.Services.AddEndpointsApiExplorer();
 
-// --- Swagger avec bouton Authorize ---
+// --- Swagger ---
 builder.Services.AddSwaggerGen(c =>
 {
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -37,19 +49,26 @@ builder.Services.AddSwaggerGen(c =>
         Description = "Colle uniquement le token (sans le mot Bearer)."
     });
 
-    c.AddSecurityRequirement(doc => new OpenApiSecurityRequirement
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
-        [new OpenApiSecuritySchemeReference("Bearer", doc)] = []
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
     });
 });
 
 // --- JWT ---
-var jwtKey = config["Jwt:Key"]
-    ?? throw new InvalidOperationException("Jwt:Key est manquante (docker-compose, .env ou user-secrets).");
-var jwtIssuer = config["Jwt:Issuer"]
-    ?? throw new InvalidOperationException("Jwt:Issuer est manquante.");
-var jwtAudience = config["Jwt:Audience"]
-    ?? throw new InvalidOperationException("Jwt:Audience est manquante.");
+var jwtKey = config["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key manquante.");
+var jwtIssuer = config["Jwt:Issuer"] ?? throw new InvalidOperationException("Jwt:Issuer manquante.");
+var jwtAudience = config["Jwt:Audience"] ?? throw new InvalidOperationException("Jwt:Audience manquante.");
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(opt =>
@@ -65,7 +84,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
 
-        // À chaque requête : le compte existe-t-il toujours et est-il actif ?
         opt.Events = new JwtBearerEvents
         {
             OnTokenValidated = async ctx =>
@@ -82,7 +100,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 
-//  CORS : les adresses du frontend viennent de la configuration 
+// CORS
 var frontendUrls = config.GetSection("App:FrontendUrls").Get<string[]>()
     ?? new[] { config["App:FrontendUrl"] ?? "http://localhost:3000" };
 
@@ -93,7 +111,7 @@ builder.Services.AddCors(opt => opt.AddDefaultPolicy(p =>
 
 var app = builder.Build();
 
-//  Migrations + premier admin 
+// Seed Admin
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -102,11 +120,8 @@ using (var scope = app.Services.CreateScope())
     var adminEmail = config["SeedAdmin:Email"];
     var adminPassword = config["SeedAdmin:Password"];
 
-    if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))
-    {
-        app.Logger.LogWarning("SeedAdmin non configuré : aucun admin créé.");
-    }
-    else if (!db.Users.Any(u => u.Email == adminEmail))
+    if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword)
+        && !db.Users.Any(u => u.Email == adminEmail))
     {
         db.Users.Add(new User
         {
@@ -127,11 +142,11 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
-    app.UseHttpsRedirection();   // en production uniquement
+    app.UseHttpsRedirection();
 }
 
 app.UseCors();
-app.UseAuthentication();   // "qui es-tu ?"
-app.UseAuthorization();    // "as-tu le droit ?"
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.Run();

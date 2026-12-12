@@ -1,0 +1,662 @@
+@page "/babillard"
+@implements IDisposable
+@inject BabillardService BabillardApi
+@inject ToastService Toast
+@inject AuthSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Babillard · e-Campus</PageTitle>
+
+<style>
+    .bb-page {
+        --b-surface: #ffffff;
+        --b-alt: #fafbfd;
+        --b-hover: #eef3fb;
+        --b-border: #e1e6ef;
+        --b-line: #eef1f6;
+        --b-text: #1b1f27;
+        --b-muted: #6b7488;
+        --b-soft: #9aa2b3;
+        --b-primary: #2f5496;
+        --b-tint: #eef3fb;
+        --b-btn: #1f3864;
+        --b-btn-hover: #2a4a85;
+        --b-on-btn: #ffffff;
+        --b-ko-bg: #fde8e8; --b-ko: #c93b3b; --b-ko-line: #f5c2c2;
+        --b-exp-bg: #f1f3f7; --b-exp-border: #dde1e8; --b-exp-text: #6b7488;
+        --b-exp-chip: #e1e5ec;
+        --b-skel: #e3e9f2;
+        --b-dash: #cfd5dd;
+        --b-shadow: 0 1px 3px rgba(31, 56, 100, 0.05);
+        --b-shadow-hover: 0 10px 24px rgba(16, 24, 40, 0.08);
+        color: var(--b-text);
+        color-scheme: light;
+    }
+    html.dark .bb-page,
+    html[data-bs-theme="dark"] .bb-page {
+        --b-surface: #161c2b;
+        --b-alt: #121827;
+        --b-hover: #232c42;
+        --b-border: #2a3346;
+        --b-line: #232c42;
+        --b-text: #e6eaf2;
+        --b-muted: #9aa6bf;
+        --b-soft: #6f7a93;
+        --b-primary: #8fb0ff;
+        --b-tint: rgba(143, 176, 255, 0.15);
+        --b-btn: #8fb0ff;
+        --b-btn-hover: #a8c1ff;
+        --b-on-btn: #0f1420;
+        --b-ko-bg: rgba(255, 138, 138, 0.15); --b-ko: #ff8a8a; --b-ko-line: rgba(255, 138, 138, 0.4);
+        --b-exp-bg: #121827; --b-exp-border: #232c42; --b-exp-text: #6f7a93;
+        --b-exp-chip: #1c2538;
+        --b-skel: #1c2538;
+        --b-dash: #3a4560;
+        --b-shadow: none;
+        --b-shadow-hover: 0 10px 24px rgba(0, 0, 0, 0.4);
+        color-scheme: dark;
+    }
+
+    .bb-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+    .bb-title { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+    .bb-subtitle { margin-top: 0.25rem; font-size: 0.85rem; color: var(--b-muted); }
+
+    .bb-btn-primary {
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+        padding: 0.6rem 1rem; border: 0; border-radius: 0.5rem; cursor: pointer;
+        background: var(--b-btn); color: var(--b-on-btn);
+        font-size: 0.8rem; font-weight: 600; font-family: inherit;
+    }
+    .bb-btn-primary:hover { background: var(--b-btn-hover); }
+    .bb-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+        padding: 0.5rem 0.9rem; border-radius: 0.5rem; cursor: pointer;
+        background: var(--b-surface); color: var(--b-text);
+        border: 1px solid var(--b-border);
+        font-size: 0.8rem; font-weight: 600; font-family: inherit;
+    }
+    .bb-btn:hover { background: var(--b-hover); }
+    .bb-btn.accent { color: var(--b-primary); }
+    .bb-btn.danger { color: var(--b-ko); border-color: var(--b-ko-line); }
+    .bb-btn.danger:hover { background: var(--b-ko-bg); }
+    .bb-btn.sm { padding: 0.35rem 0.75rem; font-size: 0.75rem; }
+    @@media (max-width: 639.98px) { .bb-btn-primary { width: 100%; } }
+
+    .bb-filters {
+        margin-bottom: 1rem; padding: 1rem;
+        background: var(--b-surface); border: 1px solid var(--b-border);
+        border-radius: 0.75rem; box-shadow: var(--b-shadow);
+    }
+    .bb-filter-grid { display: grid; gap: 0.75rem; align-items: end; }
+    @@media (min-width: 992px) {
+        .bb-filter-grid { grid-template-columns: 5fr 2fr 2fr 3fr; }
+    }
+    .bb-label { display: block; margin-bottom: 0.375rem; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--b-muted); }
+    .bb-search {
+        display: flex; align-items: center; gap: 0.5rem; height: 38px; padding: 0 0.75rem;
+        background: var(--b-alt); color: var(--b-muted);
+        border: 1px solid var(--b-border); border-radius: 0.5rem;
+    }
+    .bb-search:focus-within { border-color: var(--b-primary); background: var(--b-surface); }
+    .bb-search input {
+        flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+        color: var(--b-text); font-size: 0.8rem; font-family: inherit;
+    }
+    .bb-search input::placeholder { color: var(--b-soft); }
+    .bb-date {
+        display: block; width: 100%; height: 38px; padding: 0 0.6rem;
+        background: var(--b-alt); color: var(--b-text);
+        border: 1px solid var(--b-border); border-radius: 0.5rem;
+        font-size: 0.8rem; font-family: inherit; outline: 0;
+    }
+    .bb-date:focus { border-color: var(--b-primary); background: var(--b-surface); }
+    .bb-reset-wrap { display: flex; }
+    @@media (min-width: 992px) { .bb-reset-wrap { justify-content: flex-end; } }
+    .bb-reset { height: 38px; }
+    .bb-field-error { margin-top: 0.5rem; font-size: 0.75rem; color: var(--b-ko); }
+
+    .bb-grid { display: grid; gap: 1rem; }
+    @@media (min-width: 768px) { .bb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .bb-grid.busy { pointer-events: none; opacity: 0.6; }
+
+    .bb-card {
+        display: flex; flex-direction: column; height: 100%; padding: 1.25rem;
+        background: var(--b-surface); border: 1px solid var(--b-border);
+        border-radius: 0.75rem; box-shadow: var(--b-shadow);
+        transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+    }
+    .bb-card:hover { transform: translateY(-2px); box-shadow: var(--b-shadow-hover); border-color: var(--b-primary); }
+    .bb-card.expired {
+        background: var(--b-exp-bg); border-color: var(--b-exp-border);
+        box-shadow: none; opacity: 0.8;
+    }
+    .bb-card.expired:hover { transform: none; box-shadow: none; border-color: var(--b-exp-border); }
+
+    .bb-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .bb-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; min-width: 0; }
+    .bb-chip {
+        display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+        padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+        background: var(--b-tint); color: var(--b-primary);
+        font-size: 11px; font-weight: 600;
+    }
+    .bb-card.expired .bb-chip { background: var(--b-exp-chip); color: var(--b-exp-text); }
+    .bb-chip.more { background: var(--b-alt); color: var(--b-muted); border: 1px solid var(--b-border); }
+    .bb-chip.flag { display: inline-flex; align-items: center; gap: 0.25rem; background: var(--b-exp-chip); color: var(--b-exp-text); }
+    .bb-date-text { flex-shrink: 0; font-size: 0.75rem; white-space: nowrap; color: var(--b-soft); }
+
+    .bb-card-title {
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        margin-bottom: 0.5rem; font-size: 1rem; font-weight: 600; line-height: 1.35;
+        color: var(--b-text); text-decoration: none;
+    }
+    .bb-card:hover .bb-card-title { color: var(--b-primary); }
+    .bb-card.expired .bb-card-title,
+    .bb-card.expired:hover .bb-card-title { color: var(--b-exp-text); }
+    .bb-excerpt {
+        display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+        margin-bottom: 1rem; font-size: 0.85rem; line-height: 1.6; color: var(--b-muted);
+    }
+    .bb-card.expired .bb-excerpt { color: var(--b-soft); }
+    .bb-expiry { display: flex; align-items: center; gap: 0.375rem; margin-bottom: 0.875rem; font-size: 11px; color: var(--b-soft); }
+    .bb-card.expired .bb-expiry { font-weight: 600; color: var(--b-exp-text); }
+
+    .bb-card-foot {
+        display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+        margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--b-line);
+    }
+    .bb-author { display: flex; align-items: center; gap: 0.75rem; min-width: 0; font-size: 0.75rem; color: var(--b-muted); }
+    .bb-author-name { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+    .bb-author-name span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .bb-avatar {
+        display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px;
+        border-radius: 50%; background: var(--b-tint); color: var(--b-primary);
+        font-size: 10px; font-weight: 700;
+    }
+    .bb-card.expired .bb-avatar { background: var(--b-exp-chip); color: var(--b-exp-text); }
+    .bb-clip { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+    .bb-more { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; font-size: 0.75rem; font-weight: 600; color: var(--b-primary); text-decoration: none; }
+    .bb-more:hover { text-decoration: underline; }
+    .bb-card.expired .bb-more { color: var(--b-exp-text); }
+    .bb-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--b-line); }
+
+    .bb-empty {
+        padding: 3rem 1rem; text-align: center;
+        background: var(--b-surface); border: 1px dashed var(--b-dash); border-radius: 0.75rem;
+    }
+    .bb-empty-icon {
+        display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 1rem;
+        border-radius: 50%; background: var(--b-tint); color: var(--b-primary);
+    }
+    .bb-empty-title { font-size: 1rem; font-weight: 600; }
+    .bb-empty-text { margin: 0.25rem 0 1rem; font-size: 0.8rem; color: var(--b-muted); }
+
+    .bb-alert {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+        padding: 0.75rem 0.9rem; border-radius: 0.5rem;
+        background: var(--b-ko-bg); color: var(--b-ko); font-size: 0.8rem;
+    }
+    .bb-alert span { margin-right: auto; }
+
+    .bb-skel-card { padding: 1.25rem; background: var(--b-surface); border: 1px solid var(--b-border); border-radius: 0.75rem; }
+    .bb-skel { display: block; border-radius: 0.375rem; background: var(--b-skel); animation: bb-pulse 1.4s ease-in-out infinite; }
+    @@keyframes bb-pulse { 50% { opacity: 0.5; } }
+
+    .bb-pager { display: flex; align-items: center; justify-content: center; gap: 0.375rem; margin-top: 1.25rem; }
+    .bb-pbtn {
+        min-width: 34px; height: 32px; padding: 0 0.75rem; cursor: pointer;
+        background: var(--b-surface); color: var(--b-text);
+        border: 1px solid var(--b-border); border-radius: 0.5rem;
+        font-size: 0.75rem; font-weight: 600; font-family: inherit;
+    }
+    .bb-pbtn:hover:not(:disabled):not(.active) { background: var(--b-hover); }
+    .bb-pbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .bb-pbtn.active { background: var(--b-btn); border-color: var(--b-btn); color: var(--b-on-btn); }
+    .bb-dots { padding: 0 0.25rem; color: var(--b-soft); }
+</style>
+
+<div class="bb-page">
+
+<div class="bb-head">
+    <div>
+        <div class="bb-title">Babillard</div>
+        <div class="bb-subtitle">Publications, annonces et partage de ressources.</div>
+    </div>
+    <button type="button" class="bb-btn-primary" @onclick="OpenCreate">
+        <Icon Name="plus" Size="16" /> Nouvelle publication
+    </button>
+</div>
+
+@* ---------- Filtres ---------- *@
+<section class="bb-filters" aria-label="Filtres">
+    <div class="bb-filter-grid">
+        <div>
+            <label for="f-recherche" class="bb-label">Recherche</label>
+            <div class="bb-search">
+                <Icon Name="search" Size="16" />
+                <input id="f-recherche" type="search" autocomplete="off" placeholder="Titre, contenu, auteur…"
+                       value="@recherche" @oninput="OnSearchInput" />
+            </div>
+        </div>
+        <div>
+            <label for="f-du" class="bb-label">Du</label>
+            <input id="f-du" type="date" class="bb-date" max="@(dateAu?.ToString("yyyy-MM-dd"))"
+                   @bind="dateDu" @bind:after="OnFilterChanged" />
+        </div>
+        <div>
+            <label for="f-au" class="bb-label">Au</label>
+            <input id="f-au" type="date" class="bb-date" min="@(dateDu?.ToString("yyyy-MM-dd"))"
+                   @bind="dateAu" @bind:after="OnFilterChanged" />
+        </div>
+        <div class="bb-reset-wrap">
+            @if (HasFilters)
+            {
+                <button type="button" class="bb-btn bb-reset" @onclick="ResetFilters">
+                    <Icon Name="x" Size="14" /> Réinitialiser
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (DateRangeInvalid)
+    {
+        <div class="bb-field-error">La date de début doit précéder la date de fin.</div>
+    }
+</section>
+
+@*  Liste  *@
+@if (loading && resultat.Items.Count == 0)
+{
+    <div class="bb-grid" aria-busy="true" aria-label="Chargement des publications">
+        @for (var i = 0; i < 6; i++)
+        {
+            <div class="bb-skel-card">
+                <span class="bb-skel" style="height:18px;width:40%;margin-bottom:14px"></span>
+                <span class="bb-skel" style="height:22px;width:85%;margin-bottom:10px"></span>
+                <span class="bb-skel" style="height:14px;width:100%;margin-bottom:6px"></span>
+                <span class="bb-skel" style="height:14px;width:70%;margin-bottom:20px"></span>
+                <span class="bb-skel" style="height:24px;width:50%"></span>
+            </div>
+        }
+    </div>
+}
+else if (loadError is not null)
+{
+    <div class="bb-alert" role="alert">
+        <span>@loadError</span>
+        <button type="button" class="bb-btn sm danger" @onclick="LoadAsync">Réessayer</button>
+    </div>
+}
+else if (resultat.Items.Count == 0)
+{
+    <div class="bb-empty">
+        <span class="bb-empty-icon"><Icon Name="message" Size="26" /></span>
+        @if (HasFilters)
+        {
+            <div class="bb-empty-title">Aucune publication ne correspond</div>
+            <div class="bb-empty-text">Essayez d'autres mots-clés ou élargissez la période.</div>
+            <button type="button" class="bb-btn" @onclick="ResetFilters">Réinitialiser les filtres</button>
+        }
+        else
+        {
+            <div class="bb-empty-title">Aucune publication pour le moment</div>
+            <div class="bb-empty-text">Soyez le premier à partager une annonce ou une ressource.</div>
+            <button type="button" class="bb-btn-primary" @onclick="OpenCreate">Créer une publication</button>
+        }
+    </div>
+}
+else
+{
+    <div class="bb-grid @(loading ? "busy" : "")">
+        @foreach (var pub in resultat.Items)
+        {
+            var cibles = pub.CiblesLibelles ?? [];
+            var expiree = IsExpired(pub);
+
+            <article class="bb-card @(expiree ? "expired" : "")">
+
+                <div class="bb-card-top">
+                    <div class="bb-chips">
+                        @if (expiree)
+                        {
+                            <span class="bb-chip flag"><Icon Name="clock" Size="12" /> Expirée</span>
+                        }
+                        @foreach (var cible in cibles.Take(3))
+                        {
+                            <span class="bb-chip" title="@cible">@cible</span>
+                        }
+                        @if (cibles.Count > 3)
+                        {
+                            <span class="bb-chip more" title="@string.Join(", ", cibles.Skip(3))">+@(cibles.Count - 3)</span>
+                        }
+                    </div>
+                    <time class="bb-date-text" datetime="@pub.DatePublication.ToString("s")">
+                        @pub.DatePublication.ToString("dd/MM/yyyy")
+                    </time>
+                </div>
+
+                <a href="/babillard/@pub.Id" class="bb-card-title">@pub.Titre</a>
+
+                <div class="bb-excerpt">@pub.Extrait</div>
+
+                @if (pub.DateExpiration.HasValue)
+                {
+                    <div class="bb-expiry">
+                        <Icon Name="calendar" Size="12" />
+                        <span>@(expiree ? "Expirée le" : "Expire le") @pub.DateExpiration.Value.ToString("dd/MM/yyyy")</span>
+                    </div>
+                }
+
+                <div class="bb-card-foot">
+                    <div class="bb-author">
+                        <span class="bb-author-name">
+                            <span class="bb-avatar" aria-hidden="true">@Initiales(pub.AuteurNom)</span>
+                            <span>@pub.AuteurNom</span>
+                        </span>
+                        @if (pub.NbPiecesJointes > 0)
+                        {
+                            <span class="bb-clip" title="@pub.NbPiecesJointes pièce(s) jointe(s)">
+                                <Icon Name="paperclip" Size="14" /> @pub.NbPiecesJointes
+                            </span>
+                        }
+                    </div>
+                    <a href="/babillard/@pub.Id" class="bb-more">
+                        Lire la suite <Icon Name="arrow-right" Size="13" />
+                    </a>
+                </div>
+
+                @if (pub.EstModifiable)
+                {
+                    <div class="bb-actions">
+                        <button type="button" class="bb-btn sm accent" @onclick="() => OpenEdit(pub.Id)">
+                            <Icon Name="edit" Size="14" /> Modifier
+                        </button>
+                        <button type="button" class="bb-btn sm danger" @onclick="() => OpenDelete(pub.Id, pub.Titre)">
+                            <Icon Name="trash" Size="14" /> Supprimer
+                        </button>
+                    </div>
+                }
+            </article>
+        }
+    </div>
+
+    @* ---------- Pagination ---------- *@
+    @if (TotalPages > 1)
+    {
+        <nav class="bb-pager" aria-label="Pagination des publications">
+            <button type="button" class="bb-pbtn" aria-label="Page précédente" disabled="@(page <= 1)"
+                    @onclick="() => ChangePage(page - 1)">‹</button>
+
+            @foreach (var p in PageItems())
+            {
+                if (p == 0)
+                {
+                    <span class="bb-dots">…</span>
+                }
+                else
+                {
+                    var pageNum = p;
+                    <button type="button" class="bb-pbtn @(pageNum == page ? "active" : "")"
+                            aria-label="Page @pageNum" aria-current="@(pageNum == page ? "page" : null)"
+                            @onclick="() => ChangePage(pageNum)">@pageNum</button>
+                }
+            }
+
+            <button type="button" class="bb-pbtn" aria-label="Page suivante" disabled="@(page >= TotalPages)"
+                    @onclick="() => ChangePage(page + 1)">›</button>
+        </nav>
+    }
+}
+
+</div>
+
+@*  Modals  *@
+@if (form is not null)
+{
+    <PublicationFormModal Form="form" Busy="saving" Error="@formError"
+                          IsEdit="editingId.HasValue"
+                          OnSave="SaveAsync" OnCancel="CloseForm" />
+}
+
+<ConfirmModal Show="@toDeleteId.HasValue" Title="Confirmer la suppression" ConfirmText="Supprimer"
+              Busy="deleting" OnConfirm="ConfirmDeleteAsync" OnCancel="CancelDelete">
+    Voulez-vous vraiment supprimer <b>@toDeleteTitre</b> ? Cette action est irréversible.
+</ConfirmModal>
+
+@code {
+    // Expirée = date d'expiration passée
+    private static bool IsExpired(PublicationListeDto pub) =>
+        pub.DateExpiration.HasValue && pub.DateExpiration.Value < DateTime.Now;
+
+    private ResultatPagine<PublicationListeDto> resultat = new(0, 1, 20, []);
+    private string recherche = "";
+    private DateTime? dateDu;
+    private DateTime? dateAu;
+    private int page = 1;
+    private bool loading = true;
+    private string? loadError;
+
+    private PublicationForm? form;
+    private int? editingId;
+    private bool saving;
+    private string? formError;
+
+    private int? toDeleteId;
+    private string? toDeleteTitre;
+    private bool deleting;
+
+    private CancellationTokenSource? debounceCts;
+    private int requestId;
+
+    private int TotalPages => resultat.Taille <= 0 ? 1 : (int)Math.Ceiling((double)resultat.Total / resultat.Taille);
+    private int RangeStart => resultat.Total == 0 ? 0 : (page - 1) * resultat.Taille + 1;
+    private int RangeEnd => Math.Min(page * resultat.Taille, resultat.Total);
+    private bool HasFilters => !string.IsNullOrWhiteSpace(recherche) || dateDu.HasValue || dateAu.HasValue;
+    private bool DateRangeInvalid => dateDu.HasValue && dateAu.HasValue && dateDu > dateAu;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var id = ++requestId;
+        loading = true;
+        loadError = null;
+        try
+        {
+            var data = await BabillardApi.ListerAsync(
+                string.IsNullOrWhiteSpace(recherche) ? null : recherche.Trim(),
+                null, null, null,
+                dateDu, dateAu, page, 20);
+
+            if (id != requestId) return;
+            resultat = data;
+        }
+        catch (ApiException e)
+        {
+            if (id == requestId) loadError = e.Message;
+        }
+        finally
+        {
+            if (id == requestId) loading = false;
+        }
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        recherche = e.Value?.ToString() ?? "";
+
+        debounceCts?.Cancel();
+        debounceCts?.Dispose();
+        debounceCts = new CancellationTokenSource();
+        var token = debounceCts.Token;
+
+        try
+        {
+            await Task.Delay(400, token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        page = 1;
+        await LoadAsync();
+    }
+
+    private async Task OnFilterChanged()
+    {
+        if (DateRangeInvalid) return;
+        page = 1;
+        await LoadAsync();
+    }
+
+    private async Task ResetFilters()
+    {
+        debounceCts?.Cancel();
+        recherche = "";
+        dateDu = null;
+        dateAu = null;
+        page = 1;
+        await LoadAsync();
+    }
+
+    private async Task ChangePage(int newPage)
+    {
+        if (newPage < 1 || newPage > TotalPages || newPage == page) return;
+        page = newPage;
+        await LoadAsync();
+    }
+
+    private List<int> PageItems()
+    {
+        var total = TotalPages;
+        var items = new List<int>();
+        for (int i = 1; i <= total; i++)
+        {
+            if (i == 1 || i == total || Math.Abs(i - page) <= 1)
+                items.Add(i);
+            else if (items.Count > 0 && items[^1] != 0)
+                items.Add(0);
+        }
+        return items;
+    }
+
+    private static string Initiales(string? nom)
+    {
+        if (string.IsNullOrWhiteSpace(nom)) return "?";
+        var parts = nom.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length == 1
+            ? parts[0][..1].ToUpperInvariant()
+            : (parts[0][..1] + parts[^1][..1]).ToUpperInvariant();
+    }
+
+    private void OpenCreate()
+    {
+        editingId = null;
+        formError = null;
+        form = new PublicationForm();
+    }
+
+    private async Task OpenEdit(int publicationId)
+    {
+        editingId = publicationId;
+        formError = null;
+        try
+        {
+            var pub = await BabillardApi.GetAsync(publicationId);
+            form = new PublicationForm
+            {
+                Titre = pub.Titre,
+                Description = pub.Description,
+                DatePublication = pub.DatePublication,
+                DateExpiration = pub.DateExpiration,
+                EnBrouillon = pub.Statut == StatutPublication.Brouillon,
+                Ciblages = pub.Ciblages.Select(c => new CiblageDto(c.Type, c.CibleId, c.Libelle)).ToList()
+            };
+        }
+        catch (ApiException e)
+        {
+            Toast.Warning(e.Message);
+            form = null;
+            editingId = null;
+        }
+    }
+
+    private void CloseForm()
+    {
+        form = null;
+        editingId = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (form is null) return;
+        saving = true;
+        formError = null;
+        try
+        {
+            if (editingId.HasValue)
+            {
+                await BabillardApi.ModifierAsync(editingId.Value, form);
+                Toast.Success("Publication modifiée avec succès.");
+            }
+            else
+            {
+                await BabillardApi.CreerAsync(form);
+                Toast.Success("Publication créée avec succès.");
+            }
+            form = null;
+            editingId = null;
+            page = 1;
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            formError = e.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private void OpenDelete(int id, string titre)
+    {
+        toDeleteId = id;
+        toDeleteTitre = titre;
+    }
+
+    private void CancelDelete()
+    {
+        toDeleteId = null;
+        toDeleteTitre = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (!toDeleteId.HasValue) return;
+        deleting = true;
+        try
+        {
+            await BabillardApi.SupprimerAsync(toDeleteId.Value);
+            Toast.Success("Publication supprimée avec succès.");
+            toDeleteId = null;
+            toDeleteTitre = null;
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Toast.Warning(e.Message);
+        }
+        finally
+        {
+            deleting = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        debounceCts?.Cancel();
+        debounceCts?.Dispose();
+    }
+}

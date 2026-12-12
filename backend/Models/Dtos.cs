@@ -14,21 +14,20 @@ public record CreateUserRequest(
     [Required] string Role,
     string? Phone = null,
     DateOnly? BirthDate = null,
-    string? ClassName = null,
+    int? ClasseId = null,  
     List<int>? ParentIds = null,
     string? Speciality = null,
     string? Department = null,
     string? Profession = null,
     string? Address = null);
 
-// L'email et le rôle ne sont pas modifiables
 public record UpdateUserRequest(
     [Required] string FullName,
-    bool? IsActive = null,          // null = ne pas changer
+    bool? IsActive = null,
     string? Phone = null,
     DateOnly? BirthDate = null,
-    string? ClassName = null,
-    List<int>? ParentIds = null,    // null = ne pas changer les parents
+    int? ClasseId = null, 
+    List<int>? ParentIds = null,
     string? Speciality = null,
     string? Department = null,
     string? Profession = null,
@@ -37,7 +36,9 @@ public record UpdateUserRequest(
 public record UserResponse(
     int Id, string Email, string FullName, string Role, string? Phone,
     bool MustChangePassword, bool IsActive, DateTime CreatedAt,
-    string? Matricule, DateOnly? BirthDate, string? ClassName, List<int> ParentIds,
+    string? Matricule, DateOnly? BirthDate,
+    int? ClasseId, string? ClasseLibelle, 
+    List<int> ParentIds,
     string? Speciality, string? Department,
     string? Profession, string? Address, List<int> ChildrenIds)
 {
@@ -46,7 +47,8 @@ public record UserResponse(
         u.MustChangePassword, u.IsActive, u.CreatedAt,
         u.StudentProfile?.Matricule ?? u.TeacherProfile?.Matricule,
         u.StudentProfile?.BirthDate,
-        u.StudentProfile?.ClassName,
+        u.StudentProfile?.ClasseId,
+        u.StudentProfile?.Classe?.Libelle, 
         u.StudentProfile?.Parents.Select(p => p.ParentUserId).ToList() ?? [],
         u.TeacherProfile?.Speciality,
         u.ManagerProfile?.Department,

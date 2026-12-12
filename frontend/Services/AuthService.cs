@@ -59,6 +59,17 @@ public sealed class AuthService(ApiClient api, AuthSession session, ProtectedSes
         if (session.User is { } user) session.UpdateUser(user with { MustChangePassword = false });
     }
 
+    public async Task ChangePasswordAsync(string currentPassword, string newPassword)
+    {
+        var payload = new
+        {
+            CurrentPassword = currentPassword,
+            NewPassword = newPassword
+        };
+
+        await api.SendAsync<object>(HttpMethod.Post, "auth/change-password", payload);
+    }
+
     public async Task LogoutAsync()
     {
         await storage.DeleteAsync(StorageKey);

@@ -1,143 +1,190 @@
 @page "/users"
+@using System.Net
 @inject UserService UserApi
+@inject ClassService ClassApi
+@inject ToastService Toast
 @inject AuthSession Session
 
 <PageTitle>Utilisateurs · e-Campus</PageTitle>
 
-<RoleGuard Roles="Admin,Responsable">
+<RoleGuard Roles="@Roles.AdminOnlyCsv">
 
     @* ---------- En-tête ---------- *@
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
-        <div class="me-auto">
-            <h1 class="h3 mb-0">Utilisateurs</h1>
-            <p class="text-muted small mb-0">Gérez les comptes étudiants, enseignants, parents et responsables.</p>
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Gestion des utilisateurs</h1>
+            <p class="page-subtitle">Administrez les comptes et activez ou désactivez les accès.</p>
         </div>
-        <button class="btn btn-primary" @onclick="OpenCreate">+ Nouvel utilisateur</button>
-    </div>
-
-    @* ---------- Notification ---------- *@
-    @if (notice is not null)
-    {
-        <div class="alert @(noticeWarning ? "alert-warning" : "alert-success") alert-dismissible fade show shadow-sm" role="status">
-            @notice
-            <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => notice = null"></button>
-        </div>
-    }
-
-    @* ---------- Filtres ---------- *@
-    <div class="card border-0 shadow-sm mb-3">
-        <div class="card-body py-3">
-            <div class="row g-2 align-items-center">
-                <div class="col-md-6">
-                    <input class="form-control" placeholder="Rechercher par nom ou email…" @bind="search"
-                           @bind:event="oninput" />
-                </div>
-                <div class="col-md-3">
-                    <select class="form-select" @bind="roleFilter">
-                        <option value="">Tous les rôles</option>
-                        @foreach (var r in Roles.All)
-                        {
-                            <option value="@r">@Roles.Label(r)</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-3 text-md-end text-muted small">
-                    @FilteredUsers().Count / @users.Count utilisateur(s)
-                </div>
-            </div>
+        <div class="page-actions">
+            <button class="btn-ghost" @onclick="OpenImport">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6M8 13h8M8 17h8M12 11v8" />
+                </svg>
+                Importer Excel
+            </button>
+            <button class="btn-brand" @onclick="OpenCreate">
+                <Icon Name="user-plus" Size="16" /> Créer un utilisateur
+            </button>
         </div>
     </div>
 
-    @* ---------- Contenu ---------- *@
+    @* ---------- Cadres de stats ---------- *@
+    <div class="stats-grid">
+        @if (loading)
+        {
+            @for (var i = 0; i < 4; i++)
+            {
+                <div class="stat-card stat-skeleton"></div>
+            }
+        }
+        else
+        {
+            @foreach (var s in Stats)
+            {
+                <div class="stat-card">
+                    <span class="stat-icon @s.IconCls">
+                        <Icon Name="@s.Icon" Size="22" />
+                    </span>
+                    <div class="min-w-0">
+                        <div class="stat-value">@s.Value</div>
+                        <div class="stat-label">@s.Label</div>
+                        <div class="stat-hint">@s.Hint</div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
     @if (loadError is not null)
     {
         <div class="alert alert-danger d-flex align-items-center" role="alert">
             <span class="me-auto">@loadError</span>
-            <button class="btn btn-sm btn-outline-danger" @onclick="LoadAsync">Réessayer</button>
+            <button class="btn btn-sm btn-outline-danger" @onclick="() => LoadAsync()">Réessayer</button>
         </div>
     }
     else if (loading)
     {
-        <div class="text-center text-muted py-5">
-            <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
-            Chargement…
-        </div>
+        <TableSkeleton Headers="Columns" Rows="6" />
     }
     else
     {
-        var rows = FilteredUsers();
-        <div class="card border-0 shadow-sm">
+        var filtered = FilteredUsers();
+        var total = filtered.Count;
+        var pages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
+        if (page > pages) page = pages;
+        var rows = filtered.Skip((page - 1) * PageSize).Take(PageSize).ToList();
+
+        <div class="data-card">
+
+            @* ---------- Filtres ---------- *@
+            <div class="data-toolbar">
+                <div class="search-field">
+                    <Icon Name="search" Size="16" />
+                    <input placeholder="Filtrer par nom ou email…" @bind="Search" @bind:event="oninput" />
+                </div>
+                <select class="filter-select" @bind="RoleFilter">
+                    <option value="">Tous les rôles</option>
+                    @foreach (var r in Roles.All.Where(CanSee))
+                    {
+                        <option value="@r">@Roles.Label(r)</option>
+                    }
+                </select>
+            </div>
+
+            @* ---------- Tableau ---------- *@
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
+                <table class="data-table">
+                    <thead>
                         <tr>
-                            <th class="ps-3">Utilisateur</th>
+                            <th>Nom</th>
+                            <th>Email</th>
                             <th>Rôle</th>
                             <th>Statut</th>
-                            <th class="text-end pe-3">Actions</th>
+                            <th class="text-center">Activation</th>
+                            <th class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var u in rows)
                         {
                             var isSelf = u.Id == Session.User?.Id;
+                            var canManage = CanManage(u);
+                            var canDelete = CanDelete(u);
+
                             <tr @key="u.Id">
-                                <td class="ps-3">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <div class="rounded-circle bg-primary-subtle text-primary fw-semibold d-flex align-items-center justify-content-center shrink-0"
-                                             style="width: 40px; height: 40px;">
-                                            @Initials(u.FullName)
-                                        </div>
-                                        <div>
-                                            <div class="fw-semibold">
-                                                @u.FullName
-                                                @if (isSelf)
-                                                {
-                                                    <span class="badge text-bg-light border ms-1">Vous</span>
-                                                }
-                                            </div>
-                                            <div class="text-muted small">@u.Email</div>
-                                            @if (!string.IsNullOrEmpty(u.Matricule))
-                                            {
-                                                <div class="text-muted small">Matricule : @u.Matricule</div>
-                                            }
-                                        </div>
-                                    </div>
-                                </td>
                                 <td>
-                                    <span class="badge @RoleBadge(u.Role)">@Roles.Label(u.Role)</span>
+                                    <div class="cell-name">
+                                        @u.FullName
+                                        @if (isSelf)
+                                        {
+                                            <span class="self-tag">Vous</span>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(u.Matricule))
+                                    {
+                                        <div class="cell-sub">Matricule : @u.Matricule</div>
+                                    }
+                                </td>
+                                <td class="cell-muted">@u.Email</td>
+                                <td>
+                                    <div>@Roles.Label(u.Role)</div>
+                                    @if (u.Role == Roles.Etudiant && !string.IsNullOrEmpty(u.ClasseLibelle))
+                                    {
+                                        <div class="cell-sub">@u.ClasseLibelle</div>
+                                    }
                                 </td>
                                 <td>
                                     @if (!u.IsActive)
                                     {
-                                        <span class="badge rounded-pill text-bg-danger">Désactivé</span>
+                                        <span class="pill pill-danger">Désactivé</span>
                                     }
                                     else if (u.MustChangePassword)
                                     {
-                                        <span class="badge rounded-pill text-bg-warning">Jamais connecté</span>
+                                        <span class="pill pill-warning">Jamais connecté</span>
                                     }
                                     else
                                     {
-                                        <span class="badge rounded-pill text-bg-success">Actif</span>
+                                        <span class="pill pill-success">Actif</span>
                                     }
                                 </td>
-                                <td class="text-end text-nowrap pe-3">
-                                    @if (CanManage(u.Role))
+                                <td class="text-center">
+                                    <button class="act-toggle @(u.IsActive ? "on" : "")" disabled="@(!canManage || isSelf)"
+                                            title="@(u.IsActive ? "Désactiver" : "Réactiver")"
+                                            aria-label="@(u.IsActive ? "Désactiver" : "Réactiver") @u.FullName"
+                                            @onclick="() => ToggleActiveAsync(u)">
+                                        <Icon Name="@(u.IsActive ? "check-circle" : "circle")" Size="20" />
+                                    </button>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button class="row-icon" title="Détails" aria-label="Détails"
+                                            @onclick="() => OpenDetail(u)">
+                                        <Icon Name="eye" Size="17" />
+                                    </button>
+                                    @if (canManage)
                                     {
-                                        <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEdit(u)">Modifier</button>
-                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => toReset = u">Mot de passe</button>
-                                        @if (!isSelf)
-                                        {
-                                            <button class="btn btn-sm @(u.IsActive ? "btn-outline-warning" : "btn-outline-success")"
-                                                    @onclick="() => ToggleActiveAsync(u)">
-                                                @(u.IsActive ? "Désactiver" : "Réactiver")
-                                            </button>
-                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => toDelete = u">Supprimer</button>
-                                        }
+                                        <button class="row-icon" title="Modifier" aria-label="Modifier"
+                                                @onclick="() => OpenEdit(u)">
+                                            <Icon Name="edit" Size="17" />
+                                        </button>
+                                        <button class="row-icon" title="Réinitialiser le mot de passe"
+                                                aria-label="Réinitialiser le mot de passe" @onclick="() => toReset = u">
+                                            <Icon Name="key" Size="17" />
+                                        </button>
                                     }
                                     else
                                     {
-                                        <span class="text-muted small">Réservé à l'administrateur</span>
+                                        <span class="row-icon locked" title="Action non autorisée">
+                                            <Icon Name="lock" Size="17" />
+                                        </span>
+                                    }
+                                    @if (canDelete)
+                                    {
+                                        <button class="row-icon danger" title="Supprimer" aria-label="Supprimer"
+                                                @onclick="() => toDelete = u">
+                                            <Icon Name="trash" Size="17" />
+                                        </button>
                                     }
                                 </td>
                             </tr>
@@ -146,11 +193,27 @@
                         @if (rows.Count == 0)
                         {
                             <tr>
-                                <td colspan="4" class="text-center text-muted py-5">Aucun utilisateur trouvé.</td>
+                                <td colspan="6" class="text-center cell-muted py-5">Aucun utilisateur trouvé.</td>
                             </tr>
                         }
                     </tbody>
                 </table>
+            </div>
+
+            @* ---------- Pagination ---------- *@
+            <div class="data-footer">
+                <div class="pager">
+                    <button class="pager-btn" disabled="@(page <= 1)" @onclick="() => GoTo(page - 1)">Précédent</button>
+
+                    @foreach (var p in PageWindow(pages))
+                    {
+                        var target = p;
+                        <button class="pager-btn pager-num @(p == page ? "active" : "")"
+                                aria-current="@(p == page ? "page" : null)" @onclick="() => GoTo(target)">@p</button>
+                    }
+
+                    <button class="pager-btn" disabled="@(page >= pages)" @onclick="() => GoTo(page + 1)">Suivant</button>
+                </div>
             </div>
         </div>
     }
@@ -158,9 +221,19 @@
 
 @if (form is not null)
 {
-    @* Attention : Error="@formError" (avec le @), sinon c'est le texte "formError" qui s'affiche *@
-    <UserFormModal Form="form" Parents="Parents" AllowedRoles="AllowedRoles" Busy="saving" Error="@formError"
-                   OnSave="SaveAsync" OnCancel="CloseForm" />
+    <UserFormModal Form="form" Parents="Parents" Classes="Classes" AllowedRoles="AllowedRoles" Busy="saving"
+                   Error="@formError" OnSave="SaveAsync" OnCancel="CloseForm" />
+}
+
+@if (detailUser is not null)
+{
+    <UserDetailModal User="detailUser" Parents="DetailParents" Children="DetailChildren"
+                     OnClose="() => detailUser = null" />
+}
+
+@if (showImport)
+{
+    <ImportUsersModal OnCancel="() => showImport = false" OnImported="OnImported" />
 }
 
 <ConfirmModal Show="@(toReset is not null)" Title="Réinitialiser le mot de passe" ConfirmText="Réinitialiser"
@@ -172,18 +245,26 @@
 <ConfirmModal Show="@(toDelete is not null)" Title="Supprimer l'utilisateur" ConfirmText="Supprimer" Busy="busyAction"
               OnConfirm="DeleteAsync" OnCancel="() => toDelete = null">
     Supprimer définitivement <b>@toDelete?.FullName</b> ? Cette action est irréversible.
-    Pour conserver son historique, préférez « Désactiver ».
+    Pour conserver son historique, préférez la désactivation.
 </ConfirmModal>
 
 @code {
+    private const int PageSize = 8;
+
+    private static readonly string[] Columns =
+        ["Nom", "Email", "Rôle", "Statut", "Activation", "Actions"];
+
     private List<UserResponse> users = [];
-    private string search = "";
-    private string roleFilter = "";
+    private List<ClasseResponse> classes = [];
     private bool loading = true;
     private string? loadError;
 
-    private string? notice;
-    private bool noticeWarning;
+    // Filtres : on revient à la page 1 dès qu'un filtre change
+    private int page = 1;
+    private string search = "";
+    private string roleFilter = "";
+    private string Search { get => search; set { search = value; page = 1; } }
+    private string RoleFilter { get => roleFilter; set { roleFilter = value; page = 1; } }
 
     private UserForm? form;
     private bool saving;
@@ -191,37 +272,65 @@
 
     private UserResponse? toDelete;
     private UserResponse? toReset;
+    private UserResponse? detailUser;
     private bool busyAction;
 
-    // Un Responsable ne gère ni les administrateurs, ni les autres responsables (règle de l'API)
+    private bool showImport;
+
+    // ----- Permissions -----
     private bool IsAdmin => Session.User?.Role == Roles.Admin;
-    private bool CanManage(string role) => IsAdmin || !Roles.Admin.Contains(role);
-    private IReadOnlyList<string> AllowedRoles => Roles.All.Where(CanManage).ToList();
+
+    // Tout le monde voit tous les rôles (les admins restent en lecture seule pour un responsable)
+    private bool CanSee(string role) => true;
+
+    // Modifier / activer / réinitialiser le mot de passe
+    private bool CanManage(UserResponse u) =>
+        IsAdmin || (u.Role != Roles.Admin && u.Role != Roles.Responsable);
+
+    // Supprimer : jamais soi-même, jamais un admin
+    private bool CanDelete(UserResponse u) =>
+        CanManage(u) && u.Id != Session.User?.Id && u.Role != Roles.Admin;
+
+    // Rôles proposés dans le formulaire de création
+    private IReadOnlyList<string> AllowedRoles =>
+        Roles.All.Where(r => IsAdmin || (r != Roles.Admin && r != Roles.Responsable)).ToList();
+
     private IReadOnlyList<UserResponse> Parents => users.Where(u => u.Role == Roles.Parent).ToList();
+    private IReadOnlyList<ClasseResponse> Classes => classes.Where(c => c.IsActive).ToList();
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    private IReadOnlyList<UserResponse> DetailParents =>
+        detailUser?.Role == Roles.Etudiant
+            ? users.Where(u => u.Role == Roles.Parent && (detailUser.ParentIds?.Contains(u.Id) ?? false)).ToList()
+            : [];
 
-    // ---------- Aides d'affichage ----------
-    private static string Initials(string fullName)
+    private IReadOnlyList<UserResponse> DetailChildren =>
+        detailUser?.Role == Roles.Parent
+            ? users.Where(u => u.Role == Roles.Etudiant && (u.ParentIds?.Contains(detailUser.Id) ?? false)).ToList()
+            : [];
+
+    // ----- Stats -----
+    private sealed record StatCard(string Label, int Value, string Icon, string IconCls, string Hint);
+
+    private IReadOnlyList<StatCard> Stats
     {
-        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return parts.Length switch
+        get
         {
-            0 => "?",
-            1 => parts[0][..1].ToUpperInvariant(),
-            _ => (parts[0][..1] + parts[^1][..1]).ToUpperInvariant()
-        };
+            var total = users.Count;
+            var disabled = users.Count(u => !u.IsActive);
+            var neverLogged = users.Count(u => u.IsActive && u.MustChangePassword);
+            var active = users.Count(u => u.IsActive && !u.MustChangePassword);
+
+            return
+            [
+                new("Utilisateurs", total, "users", "tone-primary", "Tous les comptes"),
+                new("Actifs", active, "check-circle", "tone-success", "Déjà connectés"),
+                new("Jamais connectés", neverLogged, "key", "tone-warning", "En attente de 1re connexion"),
+                new("Désactivés", disabled, "x-circle", "tone-danger", "Accès suspendu"),
+            ];
+        }
     }
 
-    private static string RoleBadge(string role) => role switch
-    {
-        Roles.Admin => "text-bg-dark",
-        Roles.Responsable => "text-bg-primary",
-        Roles.Enseignant => "text-bg-info",
-        Roles.Etudiant => "text-bg-secondary",
-        Roles.Parent => "text-bg-light border",
-        _ => "text-bg-secondary"
-    };
+    protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private List<UserResponse> FilteredUsers()
     {
@@ -234,13 +343,30 @@
             .ToList();
     }
 
-    private async Task LoadAsync()
+    // ----- Pagination -----
+    private void GoTo(int p) => page = Math.Max(1, p);
+
+    // Affiche au maximum 5 numéros de page autour de la page courante
+    private IEnumerable<int> PageWindow(int pages)
     {
-        loading = true;
+        var start = Math.Max(1, Math.Min(page - 2, pages - 4));
+        var end = Math.Min(pages, start + 4);
+        return Enumerable.Range(start, end - start + 1);
+    }
+
+    // silent = true : recharge sans réafficher le squelette
+    private async Task LoadAsync(bool silent = false)
+    {
+        if (!silent) loading = true;
         loadError = null;
         try
         {
-            users = await UserApi.GetAllAsync();
+            var usersTask = UserApi.GetAllAsync();
+            var classesTask = ClassApi.GetAllAsync(actives: true);
+            await Task.WhenAll(usersTask, classesTask);
+
+            users = usersTask.Result.Where(u => CanSee(u.Role)).ToList();
+            classes = classesTask.Result;
         }
         catch (ApiException e)
         {
@@ -252,17 +378,10 @@
         }
     }
 
-    // 401 : session expirée. On ferme la session, et le layout renvoie vers /login.
     private void Fail(ApiException e, Action<string> show)
     {
         if (e.Status == HttpStatusCode.Unauthorized) Session.SignOut();
         else show(e.Message);
-    }
-
-    private void Notify(string message, bool warning = false)
-    {
-        notice = message;
-        noticeWarning = warning;
     }
 
     private void OpenCreate()
@@ -273,11 +392,24 @@
 
     private void OpenEdit(UserResponse u)
     {
+        if (!CanManage(u)) return;
         formError = null;
         form = UserForm.From(u);
     }
 
+    private void OpenDetail(UserResponse u) => detailUser = u;
+
     private void CloseForm() => form = null;
+
+    // ----- Import Excel -----
+    private void OpenImport() => showImport = true;
+
+    // Le modal reste ouvert pour afficher le résultat ; on recharge la liste en arrière-plan
+    private async Task OnImported()
+    {
+        await LoadAsync(silent: true);
+        Toast.Success("Import terminé. La liste a été actualisée.");
+    }
 
     private async Task SaveAsync()
     {
@@ -289,17 +421,18 @@
             if (form.IsEdit)
             {
                 var updated = await UserApi.UpdateAsync(form.Id!.Value, form);
-                if (updated is not null) users = users.Select(u => u.Id == updated.Id ? updated : u).ToList();
-                Notify($"« {form.FullName} » a été modifié.");
+                if (updated is not null)
+                    users = users.Select(u => u.Id == updated.Id ? updated : u).ToList();
+                Toast.Success($"« {form.FullName} » a été modifié.");
             }
             else
             {
                 var result = await UserApi.CreateAsync(form);
                 users = [result.User, .. users];
                 if (result.EmailSent)
-                    Notify($"« {result.User.FullName} » a été créé : ses identifiants ont été envoyés par email.");
+                    Toast.Success($"« {result.User.FullName} » a été créé : ses identifiants ont été envoyés par email.");
                 else
-                    Notify($"« {result.User.FullName} » a été créé, mais l'email n'a pas pu être envoyé. Utilisez « Mot de passe » pour réessayer.", warning: true);
+                    Toast.Warning($"« {result.User.FullName} » a été créé, mais l'email n'a pas pu être envoyé.");
             }
             form = null;
         }
@@ -313,40 +446,44 @@
         }
     }
 
-    // Activer / désactiver : l'API remplace tous les champs, donc on renvoie ceux de l'utilisateur
     private async Task ToggleActiveAsync(UserResponse u)
     {
+        if (!CanManage(u) || u.Id == Session.User?.Id) return;
+
         var edit = UserForm.From(u);
         edit.IsActive = !u.IsActive;
         try
         {
             var updated = await UserApi.UpdateAsync(u.Id, edit);
-            if (updated is not null) users = users.Select(x => x.Id == updated.Id ? updated : x).ToList();
-            Notify($"« {u.FullName} » est maintenant {(edit.IsActive ? "actif" : "désactivé")}.");
+            if (updated is not null)
+                users = users.Select(x => x.Id == updated.Id ? updated : x).ToList();
+            Toast.Success($"« {u.FullName} » est maintenant {(edit.IsActive ? "actif" : "désactivé")}.");
         }
         catch (ApiException e)
         {
-            Fail(e, message => Notify(message, warning: true));
+            Toast.Warning(e.Message);
         }
     }
 
     private async Task ResetAsync()
     {
         if (toReset is null) return;
+        if (!CanManage(toReset)) { toReset = null; return; }
+
         busyAction = true;
         try
         {
             var sent = await UserApi.ResetPasswordAsync(toReset.Id);
             if (sent)
-                Notify($"Mot de passe de « {toReset.FullName} » réinitialisé : email envoyé.");
+                Toast.Success($"Mot de passe de « {toReset.FullName} » réinitialisé : email envoyé.");
             else
-                Notify($"Mot de passe de « {toReset.FullName} » réinitialisé, mais l'email n'a pas pu être envoyé.", warning: true);
+                Toast.Warning($"Mot de passe de « {toReset.FullName} » réinitialisé, mais l'email n'a pas pu être envoyé.");
             toReset = null;
         }
         catch (ApiException e)
         {
+            Toast.Warning(e.Message);
             toReset = null;
-            Fail(e, message => Notify(message, warning: true));
         }
         finally
         {
@@ -357,18 +494,20 @@
     private async Task DeleteAsync()
     {
         if (toDelete is null) return;
+        if (!CanDelete(toDelete)) { toDelete = null; return; }
+
         busyAction = true;
         try
         {
             await UserApi.DeleteAsync(toDelete.Id);
             users = users.Where(u => u.Id != toDelete.Id).ToList();
-            Notify($"« {toDelete.FullName} » a été supprimé.");
+            Toast.Success($"« {toDelete.FullName} » a été supprimé.");
             toDelete = null;
         }
         catch (ApiException e)
         {
+            Toast.Warning(e.Message);
             toDelete = null;
-            Fail(e, message => Notify(message, warning: true));
         }
         finally
         {
