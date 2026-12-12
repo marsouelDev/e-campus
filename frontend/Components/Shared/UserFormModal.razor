@@ -1,0 +1,203 @@
+@* Formulaire de création / modification d'un utilisateur *@
+<div class="modal-backdrop fade show"></div>
+<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content border-0 shadow">
+            <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="d-flex flex-column overflow-hidden">
+                <DataAnnotationsValidator />
+
+                <div class="modal-header">
+                    <h5 class="modal-title">@(Form.IsEdit ? "Modifier l'utilisateur" : "Créer un utilisateur")</h5>
+                    <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => OnCancel.InvokeAsync()"
+                            disabled="@Busy"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    @* ---------- Informations générales ---------- *@
+                    <h6 class="text-uppercase text-muted small fw-semibold mb-3">Informations générales</h6>
+
+                    <div class="mb-3">
+                        <label for="u-name" class="form-label">Nom complet <span class="text-danger">*</span></label>
+                        <InputText id="u-name" class="form-control" placeholder="Ex. Jean Dupont" autocomplete="off"
+                                   @bind-Value="Form.FullName" />
+                        <ValidationMessage For="() => Form.FullName" class="text-danger small" />
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-7">
+                            <label for="u-email" class="form-label">Email <span class="text-danger">*</span></label>
+                            <InputText id="u-email" class="form-control" placeholder="nom@exemple.com"
+                                       autocomplete="off" @bind-Value="Form.Email" disabled="@Form.IsEdit" />
+                            <ValidationMessage For="() => Form.Email" class="text-danger small" />
+                        </div>
+                        <div class="col-md-5">
+                            <label for="u-role" class="form-label">Rôle <span class="text-danger">*</span></label>
+                            <InputSelect id="u-role" class="form-select" @bind-Value="Form.Role"
+                                         disabled="@Form.IsEdit">
+                                @foreach (var r in AllowedRoles)
+                                {
+                                    <option value="@r">@Roles.Label(r)</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => Form.Role" class="text-danger small" />
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="u-phone" class="form-label">
+                            Téléphone <span class="text-muted small">(facultatif)</span>
+                        </label>
+                        <InputText id="u-phone" class="form-control" placeholder="Ex. 6 12 34 56 78" autocomplete="off"
+                                   @bind-Value="Form.Phone" />
+                        <ValidationMessage For="() => Form.Phone" class="text-danger small" />
+                    </div>
+
+                    <hr class="text-muted" />
+
+                    @* ---------- Informations propres au rôle ---------- *@
+                    <h6 class="text-uppercase text-muted small fw-semibold mb-3">
+                        Informations @(Roles.Label(Form.Role).ToLowerInvariant())
+                    </h6>
+
+                    @switch (Form.Role)
+                    {
+                        case Roles.Etudiant:
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label for="u-birth" class="form-label">Date de naissance</label>
+                                    <InputDate TValue="DateOnly?" id="u-birth" class="form-control"
+                                               @bind-Value="Form.BirthDate" />
+                                    <ValidationMessage For="() => Form.BirthDate" class="text-danger small" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="u-class" class="form-label">Classe</label>
+                                    <InputText id="u-class" class="form-control" placeholder="Ex. 3ème A"
+                                               @bind-Value="Form.ClassName" />
+                                    <ValidationMessage For="() => Form.ClassName" class="text-danger small" />
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Parents / tuteurs</label>
+                                <div class="border rounded p-2 bg-light" style="max-height: 160px; overflow: auto;">
+                                    @if (Parents.Count == 0)
+                                    {
+                                        <span class="text-muted small">
+                                            Aucun parent enregistré : créez d'abord un compte Parent.
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var p in Parents)
+                                        {
+                                            <div class="form-check py-1">
+                                                <input class="form-check-input" type="checkbox" id="@($"parent-{p.Id}")"
+                                                       checked="@Form.ParentIds.Contains(p.Id)" @onchange="e => ToggleParent(p.Id, e)" />
+                                                <label class="form-check-label" for="@($"parent-{p.Id}")">
+                                                    @p.FullName <span class="text-muted small">(@p.Email)</span>
+                                                </label>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            </div>
+                            break;
+
+                        case Roles.Enseignant:
+                            <div class="mb-3">
+                                <label for="u-spec" class="form-label">Spécialité</label>
+                                <InputText id="u-spec" class="form-control" placeholder="Ex. Mathématiques"
+                                           @bind-Value="Form.Speciality" />
+                                <ValidationMessage For="() => Form.Speciality" class="text-danger small" />
+                            </div>
+                            break;
+
+                        case Roles.Responsable:
+                            <div class="mb-3">
+                                <label for="u-dept" class="form-label">Département</label>
+                                <InputText id="u-dept" class="form-control" placeholder="Ex. Scolarité"
+                                           @bind-Value="Form.Department" />
+                                <ValidationMessage For="() => Form.Department" class="text-danger small" />
+                            </div>
+                            break;
+
+                        case Roles.Parent:
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label for="u-job" class="form-label">Profession</label>
+                                    <InputText id="u-job" class="form-control" @bind-Value="Form.Profession" />
+                                    <ValidationMessage For="() => Form.Profession" class="text-danger small" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="u-addr" class="form-label">Adresse</label>
+                                    <InputText id="u-addr" class="form-control" @bind-Value="Form.Address" />
+                                    <ValidationMessage For="() => Form.Address" class="text-danger small" />
+                                </div>
+                            </div>
+                            break;
+                    }
+
+                    @* ---------- Statut / information ---------- *@
+                    @if (Form.IsEdit)
+                    {
+                        <hr class="text-muted" />
+                        <div class="form-check form-switch">
+                            <InputCheckbox id="u-active" class="form-check-input" @bind-Value="Form.IsActive" />
+                            <label class="form-check-label" for="u-active">Compte actif</label>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-info py-2 small mt-3 mb-0" role="note">
+                            Un mot de passe par défaut sera envoyé par email. L'utilisateur devra le changer à sa
+                            première connexion.
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(Error))
+                    {
+                        <div class="alert alert-danger py-2 mt-3 mb-0" role="alert">@Error</div>
+                    }
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync()"
+                            disabled="@Busy">
+                        Annuler
+                    </button>
+                    <button type="submit" class="btn btn-primary" disabled="@Busy">
+                        @if (Busy)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            <span>Enregistrement…</span>
+                        }
+                        else
+                        {
+                            @(Form.IsEdit ? "Enregistrer" : "Créer et envoyer les identifiants")
+                        }
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public UserForm Form { get; set; } = default!;
+    [Parameter] public IReadOnlyList<UserResponse> Parents { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> AllowedRoles { get; set; } = Roles.All;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private Task SubmitAsync() => OnSave.InvokeAsync();
+
+    private void ToggleParent(int id, ChangeEventArgs e)
+    {
+        var selected = e.Value is true;
+        if (selected && !Form.ParentIds.Contains(id)) Form.ParentIds.Add(id);
+        if (!selected) Form.ParentIds.Remove(id);
+    }
+}
