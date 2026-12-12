@@ -1,0 +1,297 @@
+@page "/enseignement/{Id:int}"
+@inject EnseignementService EnsApi
+@inject StructureService StructApi
+@inject EmploiDuTempsService EdtApi
+@inject ToastService Toast
+@inject AuthSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Fiche enseignement · e-Campus</PageTitle>
+
+<RoleGuard Roles="@AcademieRoles.Manage">
+
+    @if (loading)
+    {
+        <div class="text-center text-muted py-5">
+            <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement de la fiche…
+        </div>
+    }
+    else if (error is not null)
+    {
+        <div class="alert alert-danger d-flex align-items-center">
+            <span class="me-auto">@error</span>
+            <button class="btn btn-sm btn-outline-danger" @onclick="LoadAsync">Réessayer</button>
+        </div>
+    }
+    else if (fiche is not null)
+    {
+        var ens = fiche.Enseignement;
+        var reste = fiche.Volumes.Planifie.Reste;
+
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <div class="me-auto">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb small mb-1">
+                        <li class="breadcrumb-item"><a href="enseignements">Enseignements</a></li>
+                        <li class="breadcrumb-item active">@ens.Matiere.Intitule</li>
+                    </ol>
+                </nav>
+                <h1 class="h3 mb-0">@ens.Matiere.Intitule <span class="text-muted">— @ens.Classe.Intitule</span></h1>
+            </div>
+            <button class="btn btn-outline-secondary" @onclick='() => Nav.NavigateTo("enseignements")'>
+                Retour
+            </button>
+        </div>
+
+        <div class="row g-3 mb-3">
+            @* ---------- Résumé ---------- *@
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white fw-semibold">Cours (CO-01)</div>
+                    <div class="card-body">
+                        <dl class="row small mb-0">
+                            <dt class="col-5 text-muted">Code matière</dt>
+                            <dd class="col-7 fw-semibold">@ens.Matiere.Code</dd>
+                            <dt class="col-5 text-muted">Classe</dt>
+                            <dd class="col-7">@ens.Classe.Intitule (@ens.Classe.Code)</dd>
+                            <dt class="col-5 text-muted">Année</dt>
+                            <dd class="col-7">@ens.Annee.Libelle</dd>
+                            <dt class="col-5 text-muted">Période</dt>
+                            <dd class="col-7">@(ens.Periode?.Libelle ?? "Année entière")</dd>
+                            <dt class="col-5 text-muted">Filière</dt>
+                            <dd class="col-7">@(fiche.Filiere ?? "—")</dd>
+                            <dt class="col-5 text-muted">Niveau</dt>
+                            <dd class="col-7">@(fiche.Niveau ?? "—")</dd>
+                            <dt class="col-5 text-muted">UE</dt>
+                            <dd class="col-7">
+                                @if (fiche.Ue is null)
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                                else
+                                {
+                                    @fiche.Ue.Code @fiche.Ue.Intitule
+                                    <span class="badge text-bg-light border">@fiche.Ue.CreditsECTS ECTS</span>
+                                }
+                            </dd>
+                            <dt class="col-5 text-muted">Responsable</dt>
+                            <dd class="col-7">@(ens.Responsable?.Nom ?? "—")</dd>
+                            <dt class="col-5 text-muted">Statut</dt>
+                            <dd class="col-7">
+                                @if (ens.IsActive)
+                                {
+                                    <span class="badge rounded-pill text-bg-success">Actif</span>
+                                }
+                                else
+                                {
+                                    <span class="badge rounded-pill text-bg-secondary">Inactif</span>
+                                }
+                            </dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+
+            @* ---------- Volumes (RG-07) ---------- *@
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white fw-semibold">Volumes horaires</div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between small text-muted mb-1">
+                            <span>Prévu</span>
+                            <span>@fiche.Volumes.Prevu.Total h</span>
+                        </div>
+                        <div class="d-flex gap-3 small mb-3">
+                            <span class="badge text-bg-light border">CM @fiche.Volumes.Prevu.Cm h</span>
+                            <span class="badge text-bg-light border">TD @fiche.Volumes.Prevu.Td h</span>
+                            <span class="badge text-bg-light border">TP @fiche.Volumes.Prevu.Tp h</span>
+                        </div>
+
+                        @{
+                            var total = fiche.Volumes.Prevu.Total;
+                            var pct = total > 0 ? Math.Clamp(fiche.Volumes.Planifie.Heures / total * 100, 0, 100) : 0;
+                        }
+                        <div class="progress mb-1" style="height:10px">
+                            <div class="progress-bar @(reste < 0 ? "bg-danger" : "bg-success")"
+                                 role="progressbar" style="width:@pct.ToString("0")%"
+                                 aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                        <div class="d-flex justify-content-between small">
+                            <span class="text-success">@fiche.Volumes.Planifie.Heures h planifiées</span>
+                            <span class="@(reste < 0 ? "text-danger" : "text-muted")">
+                                @if (reste < 0)
+                                {
+                                    <b>Dépassement de @Math.Abs(reste) h (RG-07)</b>
+                                }
+                                else
+                                {
+                                    @:Reste @reste h
+                                }
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* ---------- Ressources ---------- *@
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white fw-semibold d-flex align-items-center">
+                        <span class="me-auto">Ressources (@fiche.Ressources.Count)</span>
+                        <button class="btn btn-sm btn-outline-primary" @onclick="LoadRessourcesAsync">
+                            Rafraîchir
+                        </button>
+                    </div>
+                    <div class="card-body p-0" style="max-height:280px;overflow:auto">
+                        <ul class="list-group list-group-flush">
+                            @foreach (var r in fiche.Ressources)
+                            {
+                                <li class="list-group-item d-flex align-items-center gap-2 py-2">
+                                    <Icon Name="file" Size="16" />
+                                    <div class="me-auto small">
+                                        <div class="fw-semibold">@r.Titre</div>
+                                        <div class="text-muted">@r.Type @(r.Chapitre is null ? "" : $"· {r.Chapitre}")</div>
+                                    </div>
+                                </li>
+                            }
+                            @if (fiche.Ressources.Count == 0)
+                            {
+                                <li class="list-group-item text-center text-muted small py-4">Aucune ressource publiée.</li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            @* ---------- Affectations ---------- *@
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white fw-semibold">Enseignants affectés (PC-03)</div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr><th class="ps-3">Enseignant</th><th>Matricule</th><th>Statut</th><th>Rôle</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var a in fiche.Affectations)
+                                {
+                                    <tr @key="a.Id">
+                                        <td class="ps-3">@a.Enseignant</td>
+                                        <td class="small">@a.Matricule</td>
+                                        <td class="small">@(a.StatutEnseignant ?? "—")</td>
+                                        <td>
+                                            @if (a.Role == "Principal")
+                                            {
+                                                <span class="badge text-bg-primary">Principal</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge text-bg-warning">Remplacant</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                                @if (fiche.Affectations.Count == 0)
+                                {
+                                    <tr><td colspan="4" class="text-center text-muted py-4">Aucun enseignant affecté.</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            @* ---------- Créneaux ---------- *@
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white fw-semibold">Emploi du temps — créneaux</div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Jour</th><th>Horaire</th><th>Salle</th><th>Statut</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var c in fiche.Creneaux)
+                                {
+                                    <tr @key="c.Id">
+                                        <td class="ps-3">@c.Jour</td>
+                                        <td>@c.HeureDebut.ToString("HH\\:mm") → @c.HeureFin.ToString("HH\\:mm")</td>
+                                        <td>@(c.Salle ?? "—")</td>
+                                        <td>
+                                            @if (c.Statut == "Publie")
+                                            {
+                                                <span class="badge rounded-pill text-bg-success">Publié</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge rounded-pill text-bg-secondary">Brouillon</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                                @if (fiche.Creneaux.Count == 0)
+                                {
+                                    <tr><td colspan="4" class="text-center text-muted py-4">Aucun créneau planifié.</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</RoleGuard>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private FicheEnseignement? fiche;
+    private bool loading = true;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            fiche = await EnsApi.GetFicheAsync(Id);
+            if (fiche is null) error = "Enseignement introuvable.";
+        }
+        catch (ApiException e)
+        {
+            if (e.Status == HttpStatusCode.Unauthorized) Nav.NavigateTo("login", replace: true);
+            else error = e.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task LoadRessourcesAsync()
+    {
+        try
+        {
+            var res = await EnsApi.GetRessourcesAsync(Id);
+            if (fiche is not null)
+                fiche = fiche with
+                {
+                    Ressources = res.Select(r => new FicheRessource(
+                        r.Id, r.Titre, r.Type, r.Chapitre, r.FichierNom,
+                        r.DatePublication, r.Auteur)).ToList()
+                };
+            Toast.Success("Ressources actualisées.");
+        }
+        catch (ApiException e)
+        {
+            Toast.Warning(e.Message);
+        }
+    }
+}

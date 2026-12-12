@@ -26,6 +26,8 @@ builder.Services.AddScoped<UserImportService>();
 builder.Services.AddSingleton<IStockageFichiers, StockageFichiersLocal>();
 builder.Services.AddHttpContextAccessor();
 
+builder.Services.AddScoped<JournalService>();   // e-Académie : traçabilité des actions sensibles
+
 // ✅ Controllers avec JsonStringEnumConverter GLOBAL
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -33,7 +35,6 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.Converters.Add(
             new System.Text.Json.Serialization.JsonStringEnumConverter());
     });
-
 builder.Services.AddEndpointsApiExplorer();
 
 // --- Swagger ---

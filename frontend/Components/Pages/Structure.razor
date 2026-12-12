@@ -1,0 +1,840 @@
+@page "/structure"
+@inject StructureService StructApi
+@inject UserService UserApi
+@inject AnneeAcademieService AnneeApi
+@inject ToastService Toast
+@inject AuthSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Structure pédagogique · e-Campus</PageTitle>
+
+<RoleGuard Roles="@AcademieRoles.Manage">
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div class="me-auto">
+            <h1 class="h3 mb-0">Structure pédagogique</h1>
+            <p class="text-muted small mb-0">Filières, niveaux, classes, UE, matières et salles (SP-01 → SP-06).</p>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <button class="nav-link @(tab == "filieres" ? "active" : "")" @onclick='() => SwitchTab("filieres")'>Filières &amp; niveaux</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(tab == "unites" ? "active" : "")" @onclick='() => SwitchTab("unites")'>UE &amp; matières</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(tab == "salles" ? "active" : "")" @onclick='() => SwitchTab("salles")'>Salles</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(tab == "classes" ? "active" : "")" @onclick='() => SwitchTab("classes")'>Classes</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(tab == "inscriptions" ? "active" : "")" @onclick='() => SwitchTab("inscriptions")'>Inscriptions</button>
+        </li>
+    </ul>
+
+    @if (loadError is not null)
+    {
+        <div class="alert alert-danger d-flex align-items-center">
+            <span class="me-auto">@loadError</span>
+            <button class="btn btn-sm btn-outline-danger" @onclick="Retry">Réessayer</button>
+        </div>
+    }
+    else if (loading)
+    {
+        <div class="text-center text-muted py-5">
+            <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
+        </div>
+    }
+    else
+    {
+        @* ================= FILIÈRES & NIVEAUX (SP-01) ================= *@
+        @if (tab == "filieres")
+        {
+            @if (filiereForm is not null)
+            {
+                <EditForm Model="filiereForm" OnValidSubmit="SaveFiliere" class="card border-0 shadow-sm mb-3">
+                    <div class="card-body">
+                        <DataAnnotationsValidator />
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-2">
+                                <label class="form-label small">Code</label>
+                                <InputText class="form-control" @bind-Value="filiereForm.Code" />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small">Intitulé</label>
+                                <InputText class="form-control" @bind-Value="filiereForm.Intitule" />
+                            </div>
+                            <div class="col-md-5 d-flex gap-2">
+                                <button class="btn btn-primary" type="submit" disabled="@saving">
+                                    @(saving ? "…" : (filiereForm.IsEdit ? "Enregistrer" : "Créer"))
+                                </button>
+                                <button class="btn btn-outline-secondary" type="button" @onclick="CloseForms">Annuler</button>
+                                @if (formError is not null)
+                                {
+                                    <span class="text-danger small align-self-center">@formError</span>
+                                }
+                            </div>
+                        </div>
+                        <ValidationMessage For="() => filiereForm.Code" class="text-danger small" />
+                        <ValidationMessage For="() => filiereForm.Intitule" class="text-danger small" />
+                    </div>
+                </EditForm>
+            }
+
+            <div class="d-flex gap-2 mb-3">
+                <input class="form-control" style="max-width:320px" placeholder="Rechercher une filière…"
+                       @bind="search" @bind:event="oninput" />
+                <button class="btn btn-primary ms-auto" @onclick="() => filiereForm = new FiliereForm()">
+                    <Icon Name="plus" Size="18" /> Nouvelle filière
+                </button>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Code</th><th>Intitulé</th>
+                                <th class="text-center">Niveaux</th>
+                                <th class="text-end pe-3">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var f in FilteredFilieres())
+                            {
+                                <tr @key="f.Id">
+                                    <td class="ps-3 fw-semibold text-primary">@f.Code</td>
+                                    <td>@f.Intitule</td>
+                                    <td class="text-center">
+                                        <button class="btn btn-sm btn-outline-secondary"
+                                                @onclick="() => ToggleFiliere(f.Id)">
+                                            @f.Niveaux.Count niveau(x)
+                                        </button>
+                                    </td>
+                                    <td class="text-end text-nowrap pe-3">
+                                        <button class="btn btn-sm btn-outline-primary"
+                                                @onclick="() => filiereForm = FiliereForm.From(f)">Modifier</button>
+                                        <button class="btn btn-sm btn-outline-success"
+                                                @onclick="() => niveauForm = NiveauForm.Create(f.Id)">+ Niveau</button>
+                                        <button class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => DeleteFiliere(f)">Supprimer</button>
+                                    </td>
+                                </tr>
+
+                                @if (expandedFiliere == f.Id)
+                                {
+                                    @if (niveauForm is not null && niveauForm.FiliereId == f.Id)
+                                    {
+                                        <tr>
+                                            <td colspan="4" class="bg-light">
+                                                <EditForm Model="niveauForm" OnValidSubmit="SaveNiveau" class="row g-2 align-items-end">
+                                                    <DataAnnotationsValidator />
+                                                    <div class="col-md-2">
+                                                        <label class="form-label small">Code</label>
+                                                        <InputText class="form-control" @bind-Value="niveauForm.Code" />
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <label class="form-label small">Intitulé</label>
+                                                        <InputText class="form-control" @bind-Value="niveauForm.Intitule" />
+                                                    </div>
+                                                    <div class="col-md-6 d-flex gap-2">
+                                                        <button class="btn btn-sm btn-primary" type="submit" disabled="@saving">
+                                                            @(niveauForm.Id is null ? "Ajouter" : "Enregistrer")
+                                                        </button>
+                                                        <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="CloseForms">Annuler</button>
+                                                        @if (formError is not null)
+                                                        {
+                                                            <span class="text-danger small align-self-center">@formError</span>
+                                                        }
+                                                    </div>
+                                                </EditForm>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @foreach (var n in f.Niveaux)
+                                    {
+                                        <tr @key="n.Id">
+                                            <td class="ps-4 text-muted">@n.Code</td>
+                                            <td class="ps-3">@n.Intitule</td>
+                                            <td colspan="2" class="text-end text-nowrap pe-3">
+                                                <button class="btn btn-sm btn-outline-primary"
+                                                        @onclick="() => niveauForm = NiveauForm.From(n)">Modifier</button>
+                                                <button class="btn btn-sm btn-outline-danger"
+                                                        @onclick="() => DeleteNiveau(n, f)">Supprimer</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @if (f.Niveaux.Count == 0 && niveauForm is null)
+                                    {
+                                        <tr><td colspan="4" class="text-muted small ps-4">Aucun niveau — cliquez sur « + Niveau ».</td></tr>
+                                    }
+                                }
+                            }
+                            @if (!FilteredFilieres().Any())
+                            {
+                                <tr><td colspan="4" class="text-center text-muted py-5">Aucune filière.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        @* ================= UE & MATIÈRES (SP-03) ================= *@
+        @if (tab == "unites")
+        {
+            @if (uniteForm is not null)
+            {
+                <EditForm Model="uniteForm" OnValidSubmit="SaveUnite" class="card border-0 shadow-sm mb-3">
+                    <div class="card-body">
+                        <DataAnnotationsValidator />
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-2"><label class="form-label small">Code</label>
+                                <InputText class="form-control" @bind-Value="uniteForm.Code" /></div>
+                            <div class="col-md-5"><label class="form-label small">Intitulé</label>
+                                <InputText class="form-control" @bind-Value="uniteForm.Intitule" /></div>
+                            <div class="col-md-2"><label class="form-label small">Crédits ECTS</label>
+                                <InputNumber class="form-control" @bind-Value="uniteForm.CreditsECTS" /></div>
+                            <div class="col-md-3 d-flex gap-2">
+                                <button class="btn btn-primary" type="submit" disabled="@saving">@(saving ? "…" : (uniteForm.IsEdit ? "Enregistrer" : "Créer"))</button>
+                                <button class="btn btn-outline-secondary" type="button" @onclick="CloseForms">Annuler</button>
+                            </div>
+                        </div>
+                        @if (formError is not null) { <div class="text-danger small mt-2">@formError</div> }
+                    </div>
+                </EditForm>
+            }
+
+            @if (matiereForm is not null)
+            {
+                <EditForm Model="matiereForm" OnValidSubmit="SaveMatiere" class="card border-0 shadow-sm mb-3">
+                    <div class="card-body">
+                        <DataAnnotationsValidator />
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-2"><label class="form-label small">Code</label>
+                                <InputText class="form-control" @bind-Value="matiereForm.Code" /></div>
+                            <div class="col-md-3"><label class="form-label small">Intitulé</label>
+                                <InputText class="form-control" @bind-Value="matiereForm.Intitule" /></div>
+                            <div class="col-md-2"><label class="form-label small">UE</label>
+                                <InputSelect class="form-select" @bind-Value="matiereForm.UniteEnseignementId">
+                                    <option value="">— Aucune —</option>
+                                    @foreach (var u in unites)
+                                    {
+                                        <option value="@u.Id">@u.Code — @u.Intitule</option>
+                                    }
+                                </InputSelect></div>
+                            <div class="col-md-1"><label class="form-label small">CM (h)</label>
+                                <InputNumber class="form-control" @bind-Value="matiereForm.VolumeHoraireCM" /></div>
+                            <div class="col-md-1"><label class="form-label small">TD (h)</label>
+                                <InputNumber class="form-control" @bind-Value="matiereForm.VolumeHoraireTD" /></div>
+                            <div class="col-md-1"><label class="form-label small">TP (h)</label>
+                                <InputNumber class="form-control" @bind-Value="matiereForm.VolumeHoraireTP" /></div>
+                            <div class="col-md-2 d-flex gap-2">
+                                <button class="btn btn-primary" type="submit" disabled="@saving">@(saving ? "…" : (matiereForm.IsEdit ? "Enregistrer" : "Créer"))</button>
+                                <button class="btn btn-outline-secondary" type="button" @onclick="CloseForms">Annuler</button>
+                            </div>
+                        </div>
+                        @if (formError is not null) { <div class="text-danger small mt-2">@formError</div> }
+                    </div>
+                </EditForm>
+            }
+
+            <div class="d-flex gap-2 mb-3">
+                <span class="fw-semibold">Unités d'enseignement</span>
+                <button class="btn btn-sm btn-primary ms-auto" @onclick="() => uniteForm = new UniteForm()">
+                    <Icon Name="plus" Size="16" /> Nouvelle UE
+                </button>
+                <button class="btn btn-sm btn-outline-primary" @onclick="() => matiereForm = new MatiereForm()">
+                    <Icon Name="plus" Size="16" /> Nouvelle matière
+                </button>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-lg-5">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light"><tr><th class="ps-3">UE</th><th>ECTS</th><th class="text-end pe-3">Actions</th></tr></thead>
+                                <tbody>
+                                    @foreach (var u in unites)
+                                    {
+                                        <tr @key="u.Id">
+                                            <td class="ps-3">
+                                                <span class="fw-semibold text-primary">@u.Code</span>
+                                                <div class="small">@u.Intitule</div>
+                                            </td>
+                                            <td><span class="badge text-bg-light border">@u.CreditsECTS</span></td>
+                                            <td class="text-end text-nowrap pe-3">
+                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => uniteForm = UniteForm.From(u)">Modifier</button>
+                                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteUnite(u)">Supprimer</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @if (unites.Count == 0)
+                                    {
+                                        <tr><td colspan="3" class="text-center text-muted py-4">Aucune UE.</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr><th class="ps-3">Matière</th><th>UE</th><th class="text-center">CM/TD/TP</th><th class="text-end pe-3">Actions</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var m in matieres)
+                                    {
+                                        <tr @key="m.Id">
+                                            <td class="ps-3">
+                                                <span class="fw-semibold text-primary">@m.Code</span>
+                                                <div class="small">@m.Intitule</div>
+                                            </td>
+                                            <td class="small">@(m.Unite ?? "—")</td>
+                                            <td class="text-center small text-nowrap">@m.VolumeHoraireCM/@m.VolumeHoraireTD/@m.VolumeHoraireTP h</td>
+                                            <td class="text-end text-nowrap pe-3">
+                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => matiereForm = MatiereForm.From(m)">Modifier</button>
+                                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteMatiere(m)">Supprimer</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @if (matieres.Count == 0)
+                                    {
+                                        <tr><td colspan="4" class="text-center text-muted py-4">Aucune matière.</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @* ================= SALLES (SP-04) ================= *@
+        @if (tab == "salles")
+        {
+            @if (salleForm is not null)
+            {
+                <EditForm Model="salleForm" OnValidSubmit="SaveSalle" class="card border-0 shadow-sm mb-3">
+                    <div class="card-body">
+                        <DataAnnotationsValidator />
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-2"><label class="form-label small">Code</label>
+                                <InputText class="form-control" @bind-Value="salleForm.Code" /></div>
+                            <div class="col-md-2"><label class="form-label small">Capacité</label>
+                                <InputNumber class="form-control" @bind-Value="salleForm.Capacite" /></div>
+                            <div class="col-md-3"><label class="form-label small">Type</label>
+                                <InputText class="form-control" @bind-Value="salleForm.Type" placeholder="Salle, Amphi, Labo…" /></div>
+                            <div class="col-md-3"><label class="form-label small">Localisation</label>
+                                <InputText class="form-control" @bind-Value="salleForm.Localisation" placeholder="Bâtiment A, 1er étage…" /></div>
+                            <div class="col-md-2 d-flex gap-2">
+                                <button class="btn btn-primary" type="submit" disabled="@saving">@(saving ? "…" : (salleForm.IsEdit ? "Enregistrer" : "Créer"))</button>
+                                <button class="btn btn-outline-secondary" type="button" @onclick="CloseForms">Annuler</button>
+                            </div>
+                        </div>
+                        @if (formError is not null) { <div class="text-danger small mt-2">@formError</div> }
+                    </div>
+                </EditForm>
+            }
+
+            <div class="d-flex mb-3">
+                <span class="fw-semibold align-self-center">Salles (@salles.Count)</span>
+                <button class="btn btn-primary ms-auto" @onclick="() => salleForm = new SalleForm()">
+                    <Icon Name="plus" Size="18" /> Nouvelle salle
+                </button>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Code</th><th>Capacité</th><th>Type</th><th>Localisation</th>
+                                <th>Statut</th><th class="text-end pe-3">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in salles)
+                            {
+                                <tr @key="s.Id">
+                                    <td class="ps-3 fw-semibold text-primary">@s.Code</td>
+                                    <td>@s.Capacite places</td>
+                                    <td>@(s.Type ?? "—")</td>
+                                    <td>@(s.Localisation ?? "—")</td>
+                                    <td>
+                                        @if (s.IsActive)
+                                        {
+                                            <span class="badge rounded-pill text-bg-success">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge rounded-pill text-bg-secondary">Inactive</span>
+                                        }
+                                    </td>
+                                    <td class="text-end text-nowrap pe-3">
+                                        <button class="btn btn-sm btn-outline-primary" @onclick="() => salleForm = SalleForm.From(s)">Modifier</button>
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteSalle(s)">Supprimer</button>
+                                    </td>
+                                </tr>
+                            }
+                            @if (salles.Count == 0)
+                            {
+                                <tr><td colspan="6" class="text-center text-muted py-5">Aucune salle.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        @* ================= CLASSES (SP-02, RG-02) ================= *@
+        @if (tab == "classes")
+        {
+            @if (classeForm is not null)
+            {
+                <EditForm Model="classeForm" OnValidSubmit="SaveClasse" class="card border-0 shadow-sm mb-3">
+                    <div class="card-body">
+                        <DataAnnotationsValidator />
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-2"><label class="form-label small">Code</label>
+                                <InputText class="form-control" @bind-Value="classeForm.Code" /></div>
+                            <div class="col-md-3"><label class="form-label small">Libellé</label>
+                                <InputText class="form-control" @bind-Value="classeForm.Libelle" /></div>
+                            <div class="col-md-2"><label class="form-label small">Filière</label>
+                                <InputSelect class="form-select" @bind-Value="classeForm.FiliereId" @bind-Value:after="OnFiliereChange">
+                                    <option value="">— Aucune —</option>
+                                    @foreach (var f in filieres)
+                                    {
+                                        <option value="@f.Id">@f.Code</option>
+                                    }
+                                </InputSelect></div>
+                            <div class="col-md-2"><label class="form-label small">Niveau</label>
+                                <InputSelect class="form-select" @bind-Value="classeForm.NiveauId">
+                                    <option value="">— Aucun —</option>
+                                    @foreach (var n in NiveauxDeLaFiliere)
+                                    {
+                                        <option value="@n.Id">@n.Code</option>
+                                    }
+                                </InputSelect></div>
+                            <div class="col-md-2"><label class="form-label small">Année</label>
+                                <InputSelect class="form-select" @bind-Value="classeForm.AnneeAcademiqueId">
+                                    <option value="">— Aucune —</option>
+                                    @foreach (var a in annees)
+                                    {
+                                        <option value="@a.Id">@a.Libelle</option>
+                                    }
+                                </InputSelect></div>
+                            <div class="col-md-1 d-flex gap-2">
+                                <button class="btn btn-primary" type="submit" disabled="@saving">@(saving ? "…" : (classeForm.IsEdit ? "OK" : "Créer"))</button>
+                                <button class="btn btn-outline-secondary" type="button" @onclick="CloseForms">×</button>
+                            </div>
+                        </div>
+                        @if (formError is not null) { <div class="text-danger small mt-2">@formError</div> }
+                        <div class="text-muted small mt-2">RG-02 : la classe est rattachée à une filière, un niveau et une année.</div>
+                    </div>
+                </EditForm>
+            }
+
+            <div class="d-flex mb-3">
+                <span class="fw-semibold align-self-center">Classes (@classes.Count)</span>
+                <button class="btn btn-primary ms-auto" @onclick="() => classeForm = new ClasseAcademiqueForm()">
+                    <Icon Name="plus" Size="18" /> Nouvelle classe
+                </button>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Code</th><th>Libellé</th><th>Filière</th><th>Niveau</th>
+                                <th>Année</th><th class="text-center">Étudiants</th><th class="text-end pe-3">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in classes)
+                            {
+                                <tr @key="c.Id">
+                                    <td class="ps-3 fw-semibold text-primary">@c.Code</td>
+                                    <td>@c.Libelle</td>
+                                    <td>@(c.Filiere ?? "—")</td>
+                                    <td>@(c.Niveau ?? "—")</td>
+                                    <td>@(c.Annee ?? "—")</td>
+                                    <td class="text-center"><span class="badge rounded-pill text-bg-light border">@c.NbEtudiants</span></td>
+                                    <td class="text-end text-nowrap pe-3">
+                                        <button class="btn btn-sm btn-outline-primary" @onclick="() => classeForm = ClasseAcademiqueForm.From(c)">Modifier</button>
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteClasse(c)">Supprimer</button>
+                                    </td>
+                                </tr>
+                            }
+                            @if (classes.Count == 0)
+                            {
+                                <tr><td colspan="7" class="text-center text-muted py-5">Aucune classe.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        @* ================= INSCRIPTIONS (SP-06, RG-11) ================= *@
+        @if (tab == "inscriptions")
+        {
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-body py-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-4">
+                            <label class="form-label small">Classe</label>
+                            <select class="form-select" @bind="selClasse" @bind:after="LoadInscriptions">
+                                <option value="">— Choisir une classe —</option>
+                                @foreach (var c in classes)
+                                {
+                                    <option value="@c.Id">@c.Code — @c.Libelle</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Année académique</label>
+                            <select class="form-select" @bind="selAnnee" @bind:after="LoadInscriptions">
+                                <option value="">— Choisir une année —</option>
+                                @foreach (var a in annees)
+                                {
+                                    <option value="@a.Id">@a.Libelle @(a.EstActive ? "(active)" : "")</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-5 text-md-end text-muted small align-self-end">
+                            @inscriptions.Count étudiant(s) inscrit(s)
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @if (selClasse is null || selAnnee is null)
+            {
+                <div class="text-center text-muted py-5">Sélectionnez une classe et une année pour gérer les inscriptions.</div>
+            }
+            else
+            {
+                <div class="d-flex gap-2 mb-3">
+                    <button class="btn btn-primary" @onclick="() => OpenInscription()">
+                        <Icon Name="plus" Size="18" /> Inscrire un étudiant
+                    </button>
+                </div>
+
+                @if (inscriptionForm is not null)
+                {
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-body">
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-6">
+                                    <label class="form-label small">Étudiant</label>
+                                    <select class="form-select" @bind="inscriptionForm.EtudiantId">
+                                        <option value="">— Choisir un étudiant —</option>
+                                        @foreach (var e in EtudiantsDisponibles)
+                                        {
+                                            <option value="@e.Id">@e.FullName (@(e.ClasseId is null ? "sans classe" : "déjà affecté"))</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-6 d-flex gap-2">
+                                    <button class="btn btn-primary" @onclick="SaveInscription" disabled="@saving">
+                                        @(saving ? "…" : "Inscrire")
+                                    </button>
+                                    <button class="btn btn-outline-secondary" @onclick="CloseForms">Annuler</button>
+                                </div>
+                            </div>
+                            @if (formError is not null) { <div class="text-danger small mt-2">@formError</div> }
+                        </div>
+                    </div>
+                }
+
+                <div class="card border-0 shadow-sm">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Matricule</th><th>Étudiant</th><th>Email</th>
+                                    <th>Classe</th><th>Année</th><th class="text-end pe-3">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var i in inscriptions)
+                                {
+                                    <tr @key="i.Id">
+                                        <td class="ps-3 fw-semibold">@i.Matricule</td>
+                                        <td>@i.Etudiant</td>
+                                        <td class="small">@(i.Email ?? "—")</td>
+                                        <td>@i.Classe</td>
+                                        <td>@i.Annee</td>
+                                        <td class="text-end pe-3">
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteInscription(i)">Désinscrire</button>
+                                        </td>
+                                    </tr>
+                                }
+                                @if (inscriptions.Count == 0)
+                                {
+                                    <tr><td colspan="6" class="text-center text-muted py-5">Aucun étudiant inscrit pour cette classe et cette année.</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        }
+    }
+</RoleGuard>
+
+@code {
+    private string tab = "filieres";
+    private bool loading = true;
+    private string? loadError;
+
+    private List<Filiere> filieres = [];
+    private List<Unite> unites = [];
+    private List<Matiere> matieres = [];
+    private List<Salle> salles = [];
+    private List<ClasseAcademique> classes = [];
+    private List<Annee> annees = [];
+    private List<Inscription> inscriptions = [];
+    private List<UserResponse> etudiants = [];
+
+    private FiliereForm? filiereForm;
+    private NiveauForm? niveauForm;
+    private UniteForm? uniteForm;
+    private MatiereForm? matiereForm;
+    private SalleForm? salleForm;
+    private ClasseAcademiqueForm? classeForm;
+    private InscriptionForm? inscriptionForm;
+
+    private bool saving;
+    private string? formError;
+    private string? search;
+
+    private int? selClasse;
+    private int? selAnnee;
+    private int? expandedFiliere;
+
+    private IEnumerable<Niveau> NiveauxDeLaFiliere =>
+        classeForm?.FiliereId is { } fid
+            ? filieres.FirstOrDefault(f => f.Id == fid)?.Niveaux ?? []
+            : [];
+
+    private IEnumerable<UserResponse> EtudiantsDisponibles =>
+        etudiants.Where(e => !inscriptions.Any(i => i.EtudiantId == e.Id));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { await LoadAll(); }
+        catch (ApiException e) { Fail(e, m => loadError = m); }
+        finally { loading = false; }
+    }
+
+    private async Task LoadAll()
+    {
+        filieres = await StructApi.GetFilieresAsync();
+        unites = await StructApi.GetUnitesAsync();
+        matieres = await StructApi.GetMatieresAsync();
+        salles = await StructApi.GetSallesAsync();
+        classes = await StructApi.GetClassesAsync();
+        annees = await AnneeApi.GetAllAsync();
+    }
+
+    private async Task Retry()
+    {
+        loading = true;
+        loadError = null;
+        try { await LoadAll(); }
+        catch (ApiException e) { Fail(e, m => loadError = m); }
+        finally { loading = false; }
+    }
+
+    private async Task SwitchTab(string t)
+    {
+        tab = t;
+        CloseForms();
+        if (t == "inscriptions")
+        {
+            selAnnee ??= annees.FirstOrDefault(a => a.EstActive)?.Id ?? annees.FirstOrDefault()?.Id;
+            try
+            {
+                if (etudiants.Count == 0) etudiants = await UserApi.GetAllAsync("Etudiant");
+                await LoadInscriptions();
+            }
+            catch (ApiException e) { Fail(e, m => Toast.Warning(m)); }
+        }
+    }
+
+    private void Fail(ApiException e, Action<string> show)
+    {
+        if (e.Status == HttpStatusCode.Unauthorized)
+            Nav.NavigateTo("login", replace: true);
+        else
+            show(e.Message);
+    }
+
+    private async Task Refresh()
+    {
+        try { await LoadAll(); if (tab == "inscriptions") await LoadInscriptions(); }
+        catch (ApiException e) { Fail(e, m => Toast.Warning(m)); }
+    }
+
+    private void CloseForms()
+    {
+        filiereForm = null;
+        niveauForm = null;
+        uniteForm = null;
+        matiereForm = null;
+        salleForm = null;
+        classeForm = null;
+        inscriptionForm = null;
+        formError = null;
+    }
+
+    private async Task Run(Func<Task> action, string okMessage)
+    {
+        saving = true;
+        formError = null;
+        try
+        {
+            await action();
+            CloseForms();
+            await Refresh();
+            Toast.Success(okMessage);
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => formError = m);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    // ---------- Filières & niveaux ----------
+
+    private IEnumerable<Filiere> FilteredFilieres()
+    {
+        var q = search?.Trim() ?? "";
+        return filieres.Where(f => q == "" ||
+            f.Code.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+            f.Intitule.Contains(q, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void ToggleFiliere(int id)
+    {
+        expandedFiliere = expandedFiliere == id ? null : id;
+        niveauForm = null;
+    }
+
+    private Task SaveFiliere() => Run(async () =>
+    {
+        var f = filiereForm!;
+        if (f.IsEdit) await StructApi.UpdateFiliereAsync(f.Id!.Value, f);
+        else await StructApi.CreateFiliereAsync(f);
+    }, filiereForm?.IsEdit == true ? "Filière modifiée." : "Filière créée.");
+
+    private Task SaveNiveau() => Run(async () =>
+    {
+        var n = niveauForm!;
+        if (n.Id is null) await StructApi.AddNiveauAsync(n.FiliereId, n);
+        else await StructApi.UpdateNiveauAsync(n.Id.Value, n);
+    }, "Niveau enregistré.");
+
+    private Task DeleteFiliere(Filiere f) => Run(() => StructApi.DeleteFiliereAsync(f.Id),
+        $"Filière « {f.Code} » supprimée.");
+
+    private Task DeleteNiveau(Niveau n, Filiere f) => Run(() => StructApi.DeleteNiveauAsync(n.Id),
+        $"Niveau « {n.Code} » supprimé.");
+
+    // ---------- UE & matières ----------
+
+    private Task SaveUnite() => Run(async () =>
+    {
+        var u = uniteForm!;
+        if (u.IsEdit) await StructApi.UpdateUniteAsync(u.Id!.Value, u);
+        else await StructApi.CreateUniteAsync(u);
+    }, uniteForm?.IsEdit == true ? "UE modifiée." : "UE créée.");
+
+    private Task SaveMatiere() => Run(async () =>
+    {
+        var m = matiereForm!;
+        if (m.IsEdit) await StructApi.UpdateMatiereAsync(m.Id!.Value, m);
+        else await StructApi.CreateMatiereAsync(m);
+    }, matiereForm?.IsEdit == true ? "Matière modifiée." : "Matière créée.");
+
+    private Task DeleteUnite(Unite u) => Run(() => StructApi.DeleteUniteAsync(u.Id),
+        $"UE « {u.Code} » supprimée.");
+
+    private Task DeleteMatiere(Matiere m) => Run(() => StructApi.DeleteMatiereAsync(m.Id),
+        $"Matière « {m.Code} » supprimée.");
+
+    // ---------- Salles ----------
+
+    private Task SaveSalle() => Run(async () =>
+    {
+        var s = salleForm!;
+        if (s.IsEdit) await StructApi.UpdateSalleAsync(s.Id!.Value, s);
+        else await StructApi.CreateSalleAsync(s);
+    }, salleForm?.IsEdit == true ? "Salle modifiée." : "Salle créée.");
+
+    private Task DeleteSalle(Salle s) => Run(() => StructApi.DeleteSalleAsync(s.Id),
+        $"Salle « {s.Code} » supprimée.");
+
+    // ---------- Classes ----------
+
+    private void OnFiliereChange()
+    {
+        // Le niveau doit appartenir à la filière choisie (RG-02)
+        if (classeForm is not null) classeForm.NiveauId = null;
+    }
+
+    private Task SaveClasse() => Run(async () =>
+    {
+        var c = classeForm!;
+        if (c.IsEdit) await StructApi.UpdateClasseAsync(c.Id!.Value, c);
+        else await StructApi.CreateClasseAsync(c);
+    }, classeForm?.IsEdit == true ? "Classe modifiée." : "Classe créée.");
+
+    private Task DeleteClasse(ClasseAcademique c) => Run(() => StructApi.DeleteClasseAsync(c.Id),
+        $"Classe « {c.Code} » désactivée.");
+
+    // ---------- Inscriptions ----------
+
+    private async Task LoadInscriptions()
+    {
+        if (selClasse is null || selAnnee is null) { inscriptions = []; return; }
+        try
+        {
+            inscriptions = await StructApi.GetEtudiantsAsync(selClasse.Value, selAnnee.Value);
+        }
+        catch (ApiException e) { Fail(e, m => Toast.Warning(m)); }
+    }
+
+    private void OpenInscription()
+    {
+        formError = null;
+        inscriptionForm = new InscriptionForm();
+    }
+
+    private async Task SaveInscription()
+    {
+        if (inscriptionForm is null || inscriptionForm.EtudiantId == 0 ||
+            selClasse is null || selAnnee is null) return;
+        await Run(async () =>
+        {
+            await StructApi.InscrireAsync(inscriptionForm.EtudiantId, selClasse!.Value, selAnnee!.Value);
+        }, "Étudiant inscrit (RG-11 : une seule classe par année).");
+    }
+
+    private Task DeleteInscription(Inscription i) => Run(() => StructApi.DesinscrireAsync(i.Id),
+        "Étudiant désinscrit.");
+}

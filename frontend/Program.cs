@@ -35,6 +35,12 @@ builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<ClassService>();
 builder.Services.AddScoped<ToastService>();
 builder.Services.AddScoped<BabillardService>();
+// --- Module e-Académie ---
+builder.Services.AddScoped<AnneeAcademieService>();
+builder.Services.AddScoped<JournalService>();
+builder.Services.AddScoped<StructureService>();
+builder.Services.AddScoped<EnseignementService>();
+builder.Services.AddScoped<EmploiDuTempsService>();
 builder.Services.AddScoped<AuthenticationStateProvider, SessionAuthStateProvider>();
 builder.Services.AddAuthorizationCore();
 builder.Services.AddCascadingAuthenticationState();

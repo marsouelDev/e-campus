@@ -1,0 +1,586 @@
+@page "/enseignements"
+@inject EnseignementService EnsApi
+@inject StructureService StructApi
+@inject AnneeAcademieService AnneeApi
+@inject ToastService Toast
+@inject AuthSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Enseignements · e-Campus</PageTitle>
+
+<RoleGuard Roles="@AcademieRoles.Manage">
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div class="me-auto">
+            <h1 class="h3 mb-0">Enseignements</h1>
+            <p class="text-muted small mb-0">Programmation des cours, volumes horaires et affectations (PC-01 → PC-06).</p>
+        </div>
+        <button class="btn btn-outline-secondary" @onclick="LoadAsync">
+            <Icon Name="refresh" Size="16" /> Actualiser
+        </button>
+        <button class="btn btn-outline-primary" @onclick="() => duplication = true">
+            <Icon Name="copy" Size="16" /> Dupliquer l'année
+        </button>
+        <button class="btn btn-primary" @onclick="OpenCreate">
+            <Icon Name="plus" Size="16" /> Nouvel enseignement
+        </button>
+    </div>
+
+    @if (duplication)
+    {
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <b>Duplication d'une programmation (PC-06)</b>
+                    <button class="btn btn-sm btn-outline-secondary ms-auto" @onclick="() => duplication = false">×</button>
+                </div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label small">Année source</label>
+                        <select class="form-select" @bind="dupSource">
+                            <option value="0">— Choisir —</option>
+                            @foreach (var a in annees)
+                            {
+                                <option value="@a.Id">@a.Libelle</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Année cible</label>
+                        <select class="form-select" @bind="dupCible">
+                            <option value="0">— Choisir —</option>
+                            @foreach (var a in annees.Where(a => a.Id != dupSource))
+                            {
+                                <option value="@a.Id">@a.Libelle</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex gap-2">
+                        <button class="btn btn-primary" disabled="@saving" @onclick="DupliquerAsync">
+                            @(saving ? "…" : "Dupliquer")
+                        </button>
+                    </div>
+                </div>
+                @if (dupResult is not null)
+                {
+                    <div class="alert alert-info small mt-2 mb-0">
+                        @dupResult.Copies copié(s), @dupResult.Sautes ignoré(s).
+                        @(dupResult.Message ?? "")
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @if (form is not null)
+    {
+        <EditForm Model="form" OnValidSubmit="SaveAsync" class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <DataAnnotationsValidator />
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small">Matière</label>
+                        <InputSelect class="form-select" @bind-Value="form.MatiereId">
+                            <option value="0">— Choisir —</option>
+                            @foreach (var m in matieres)
+                            {
+                                <option value="@m.Id">@m.Code — @m.Intitule</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small">Classe</label>
+                        <InputSelect class="form-select" @bind-Value="form.ClasseId">
+                            <option value="0">— Choisir —</option>
+                            @foreach (var c in classes)
+                            {
+                                <option value="@c.Id">@c.Code</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small">Année</label>
+                        <InputSelect class="form-select" @bind-Value="form.AnneeAcademiqueId">
+                            <option value="0">— Choisir —</option>
+                            @foreach (var a in annees)
+                            {
+                                <option value="@a.Id">@a.Libelle</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small">Période</label>
+                        <InputSelect class="form-select" @bind-Value="form.PeriodeId">
+                            <option value="">— Aucune —</option>
+                            @foreach (var p in periodes)
+                            {
+                                <option value="@p.Id">@p.Libelle</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-1"><label class="form-label small">CM</label>
+                        <InputNumber class="form-control" @bind-Value="form.VolumeHoraireCM" /></div>
+                    <div class="col-md-1"><label class="form-label small">TD</label>
+                        <InputNumber class="form-control" @bind-Value="form.VolumeHoraireTD" /></div>
+                    <div class="col-md-1"><label class="form-label small">TP</label>
+                        <InputNumber class="form-control" @bind-Value="form.VolumeHoraireTP" /></div>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <button class="btn btn-primary" type="submit" disabled="@saving">
+                        @(saving ? "…" : (form.IsEdit ? "Enregistrer" : "Créer"))
+                    </button>
+                    <button class="btn btn-outline-secondary" type="button" @onclick="() => form = null">Annuler</button>
+                    @if (formError is not null)
+                    {
+                        <span class="text-danger small align-self-center">@formError</span>
+                    }
+                </div>
+            </div>
+        </EditForm>
+    }
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-3">
+                    <input class="form-control" placeholder="Rechercher (matière, classe)…"
+                           @bind="search" @bind:event="oninput" />
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select" @bind="selAnnee">
+                        <option value="">Toutes les années</option>
+                        @foreach (var a in annees)
+                        {
+                            <option value="@a.Id">@a.Libelle</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select" @bind="selClasse">
+                        <option value="">Toutes les classes</option>
+                        @foreach (var c in classes)
+                        {
+                            <option value="@c.Id">@c.Code</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="sansAff"
+                               @bind="sansAffectation" />
+                        <label class="form-check-label small" for="sansAff">Sans affectation</label>
+                    </div>
+                </div>
+                <div class="col-md-3 text-md-end text-muted small">
+                    @Filtered().Count / @enseignements.Count enseignement(s)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (charge is not null)
+    {
+        var ch = charge.Value;
+        <div class="alert alert-warning d-flex align-items-start">
+            <div class="me-auto">
+                <b>@ch.Key</b> — @ch.Value
+            </div>
+            <button class="btn btn-sm btn-outline-warning" @onclick="() => charge = null">OK</button>
+        </div>
+    }
+
+    @if (loadError is not null)
+    {
+        <div class="alert alert-danger">@loadError</div>
+    }
+    else if (loading)
+    {
+        <div class="text-center text-muted py-5">
+            <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Matière</th>
+                            <th>Classe</th>
+                            <th>Année</th>
+                            <th class="text-center">CM/TD/TP</th>
+                            <th>Enseignant principal</th>
+                            <th class="text-center">Créneaux</th>
+                            <th class="text-center">Ressources</th>
+                            <th class="text-end pe-3">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var e in Filtered())
+                        {
+                            <tr @key="e.Id">
+                                <td class="ps-3">
+                                    <span class="fw-semibold text-primary">@e.MatiereCode</span>
+                                    <div class="small">@e.Matiere</div>
+                                </td>
+                                <td>@e.Classe</td>
+                                <td class="small">
+                                    @e.Annee
+                                    @if (e.Periode is not null)
+                                    {
+                                        <div class="text-muted">@e.Periode</div>
+                                    }
+                                </td>
+                                <td class="text-center small text-nowrap">@e.VolumeHoraireCM/@e.VolumeHoraireTD/@e.VolumeHoraireTP h</td>
+                                <td class="small">@(e.EnseignantResponsable ?? "—")</td>
+                                <td class="text-center">
+                                    <span class="badge rounded-pill @(e.NbCreneaux > 0 ? "text-bg-success" : "text-bg-secondary")">@e.NbCreneaux</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge rounded-pill @(e.NbRessources > 0 ? "text-bg-info" : "text-bg-secondary")">@e.NbRessources</span>
+                                </td>
+                                <td class="text-end text-nowrap pe-3">
+                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEdit(e)">Modifier</button>
+                                    <button class="btn btn-sm btn-outline-success" @onclick="() => OpenAffectations(e)">Affectations</button>
+                                    <button class="btn btn-sm btn-outline-secondary" @onclick='() => Nav.NavigateTo($"enseignement/{e.Id}")'>Fiche</button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(e)">Supprimer</button>
+                                </td>
+                            </tr>
+                        }
+                        @if (Filtered().Count == 0)
+                        {
+                            <tr><td colspan="8" class="text-center text-muted py-5">Aucun enseignement.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    @* ---------- Modale affectations (PC-03, PC-04) ---------- *@
+    @if (selected is not null)
+    {
+        <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,.35)">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            Affectations — @selected.Matiere / @selected.Classe
+                        </h5>
+                        <button type="button" class="btn-close" @onclick="() => selected = null"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if (affectError is not null)
+                        {
+                            <div class="alert alert-danger py-2">@affectError</div>
+                        }
+                        @if (affectWarning is not null)
+                        {
+                            <div class="alert alert-warning py-2">@affectWarning</div>
+                        }
+
+                        <div class="row g-2 align-items-end mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small">Enseignant</label>
+                                <select class="form-select" @bind="newAffectEnseignant">
+                                    <option value="0">— Choisir —</option>
+                                    @foreach (var t in enseignants)
+                                    {
+                                        <option value="@t.UserId">@t.Nom (@t.Matricule)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small">Rôle (RG-12)</label>
+                                <select class="form-select" @bind="newAffectRole">
+                                    <option value="Principal">Principal</option>
+                                    <option value="Remplacant">Remplacant</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-success" disabled="@saving" @onclick="AddAffectationAsync">
+                                    @(saving ? "…" : "Affecter")
+                                </button>
+                            </div>
+                        </div>
+
+                        <table class="table table-sm align-middle">
+                            <thead class="table-light">
+                                <tr><th>Enseignant</th><th>Rôle</th><th>Depuis</th><th class="text-end">Actions</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var a in affectations)
+                                {
+                                    <tr @key="a.Id">
+                                        <td>@a.Enseignant</td>
+                                        <td>
+                                            @if (a.Role == "Principal")
+                                            {
+                                                <span class="badge text-bg-primary">Principal</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge text-bg-warning">Remplacant</span>
+                                            }
+                                        </td>
+                                        <td class="small">@a.DateDebut.ToString("dd/MM/yyyy")</td>
+                                        <td class="text-end">
+                                            <button class="btn btn-sm btn-outline-danger"
+                                                    disabled="@(!a.IsActive)"
+                                                    @onclick="() => RemoveAffectationAsync(a)">Retirer</button>
+                                        </td>
+                                    </tr>
+                                }
+                                @if (affectations.Count == 0)
+                                {
+                                    <tr><td colspan="4" class="text-center text-muted py-3">Aucun enseignant affecté.</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline-secondary" @onclick="() => selected = null">Fermer</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</RoleGuard>
+
+@code {
+    private List<Enseignement> enseignements = [];
+    private List<Filiere> filieres = [];
+    private List<Matiere> matieres = [];
+    private List<ClasseAcademique> classes = [];
+    private List<Annee> annees = [];
+    private List<Periode> periodes = [];
+    private List<Enseignant> enseignants = [];
+    private List<Affectation> affectations = [];
+
+    private bool loading = true;
+    private bool saving;
+    private string? loadError;
+    private string? formError;
+    private string? affectError;
+    private string? affectWarning;
+    private string? search = "";
+    private string selAnnee = "";
+    private string selClasse = "";
+    private bool sansAffectation;
+    private bool duplication;
+    private int dupSource;
+    private int dupCible;
+    private DuplicationResult? dupResult;
+
+    private EnseignementForm? form;
+    private Enseignement? selected;
+    private int newAffectEnseignant;
+    private string newAffectRole = "Principal";
+
+    private KeyValuePair<string, string>? charge;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        loadError = null;
+        try
+        {
+            filieres = await StructApi.GetFilieresAsync();
+            matieres = await StructApi.GetMatieresAsync();
+            classes = await StructApi.GetClassesAsync();
+            annees = await AnneeApi.GetAllAsync();
+            enseignants = await StructApi.GetEnseignantsAsync();
+            periodes = annees.FirstOrDefault(a => a.EstActive)?.Periodes ?? [];
+            enseignements = await EnsApi.GetAllAsync();
+            dupSource = annees.FirstOrDefault(a => a.EstActive)?.Id ?? 0;
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => loadError = m);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void Fail(ApiException e, Action<string> show)
+    {
+        if (e.Status == HttpStatusCode.Unauthorized)
+            Nav.NavigateTo("login", replace: true);
+        else
+            show(e.Message);
+    }
+
+    private List<Enseignement> Filtered()
+    {
+        var q = search?.Trim() ?? "";
+        return enseignements
+            .Where(e => selAnnee == "" || e.AnneeAcademiqueId.ToString() == selAnnee)
+            .Where(e => selClasse == "" || e.ClasseId.ToString() == selClasse)
+            .Where(e => !sansAffectation || e.EnseignantResponsableId is null)
+            .Where(e => q == "" ||
+                e.Matiere.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                e.MatiereCode.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                e.Classe.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private void OpenCreate()
+    {
+        formError = null;
+        form = new EnseignementForm
+        {
+            AnneeAcademiqueId = annees.FirstOrDefault(a => a.EstActive)?.Id ?? 0
+        };
+        periodes = [];
+    }
+
+    private async Task OpenEdit(Enseignement e)
+    {
+        formError = null;
+        form = new EnseignementForm
+        {
+            Id = e.Id,
+            MatiereId = e.MatiereId,
+            ClasseId = e.ClasseId,
+            AnneeAcademiqueId = e.AnneeAcademiqueId,
+            PeriodeId = e.PeriodeId,
+            VolumeHoraireCM = e.VolumeHoraireCM,
+            VolumeHoraireTD = e.VolumeHoraireTD,
+            VolumeHoraireTP = e.VolumeHoraireTP
+        };
+        periodes = annees.FirstOrDefault(a => a.Id == e.AnneeAcademiqueId)?.Periodes ?? [];
+    }
+
+    private async Task SaveAsync()
+    {
+        if (form is null) return;
+        saving = true;
+        formError = null;
+        try
+        {
+            if (form.IsEdit) await EnsApi.UpdateAsync(form.Id!.Value, form);
+            else await EnsApi.CreateAsync(form);
+            Toast.Success(form.IsEdit ? "Enseignement modifié." : "Enseignement créé.");
+            form = null;
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => formError = m);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DeleteAsync(Enseignement e)
+    {
+        try
+        {
+            await EnsApi.DeleteAsync(e.Id);
+            Toast.Success("Enseignement supprimé.");
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Fail(ex, m => Toast.Warning(m));
+        }
+    }
+
+    private async Task DupliquerAsync()
+    {
+        if (dupSource == 0 || dupCible == 0)
+        {
+            Toast.Warning("Choisissez les deux années.");
+            return;
+        }
+        saving = true;
+        dupResult = null;
+        try
+        {
+            dupResult = await EnsApi.DupliquerAsync(dupSource, dupCible);
+            if (dupResult is not null)
+                Toast.Success($"{dupResult.Copies} enseignement(s) dupliqué(s).");
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => Toast.Warning(m));
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task OpenAffectations(Enseignement e)
+    {
+        affectError = null;
+        affectWarning = null;
+        selected = e;
+        try
+        {
+            var res = await EnsApi.GetAffectationsAsync(e.Id);
+            affectations = res?.Select(r => r).ToList() ?? [];
+        }
+        catch (ApiException ex)
+        {
+            Fail(ex, m => affectError = m);
+        }
+    }
+
+    private async Task AddAffectationAsync()
+    {
+        if (newAffectEnseignant == 0)
+        {
+            affectError = "Choisissez un enseignant.";
+            return;
+        }
+        saving = true;
+        affectError = null;
+        affectWarning = null;
+        try
+        {
+            var res = await EnsApi.AddAffectationAsync(selected!.Id, newAffectEnseignant, newAffectRole);
+            if (res is not null)
+            {
+                affectations.Add(res.Affectation);
+                affectWarning = res.Avertissement;
+                if (res.Avertissement is not null) Toast.Warning(res.Avertissement);
+                else Toast.Success("Affectation enregistrée.");
+            }
+            newAffectEnseignant = 0;
+            await LoadAsync();
+            selected = await EnsApi.GetAsync(selected.Id);
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => affectError = m);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task RemoveAffectationAsync(Affectation a)
+    {
+        try
+        {
+            await EnsApi.RemoveAffectationAsync(a.Id);
+            affectations.Remove(a);
+            Toast.Success("Affectation clôturée (historique conservé — PC-04).");
+            await LoadAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => affectError = m);
+        }
+    }
+}

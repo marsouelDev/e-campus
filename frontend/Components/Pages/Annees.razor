@@ -1,0 +1,443 @@
+@page "/annees"
+@inject AnneeAcademieService AnneeApi
+@inject AuthSession Session
+
+<PageTitle>Années académiques · e-Campus</PageTitle>
+
+@* ---------- En-tête ---------- *@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+    <div class="me-auto">
+        <h1 class="h3 mb-0">Années académiques</h1>
+        <p class="text-muted small mb-0">
+            Créez, activez et clôturez les années ; découpez-les en périodes (semestres ou trimestres).
+        </p>
+    </div>
+    <AuthorizeView Roles="@AcademieRoles.Manage">
+        <button class="btn btn-primary" @onclick="OpenCreate">+ Nouvelle année</button>
+    </AuthorizeView>
+</div>
+
+@* ---------- Notification ---------- *@
+@if (notice is not null)
+{
+    <div class="alert @(noticeWarning ? "alert-warning" : "alert-success") alert-dismissible fade show shadow-sm" role="status">
+        @notice
+        <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => notice = null"></button>
+    </div>
+}
+
+@* ---------- Filtre ---------- *@
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <input class="form-control" placeholder="Rechercher une année (ex. 2026)…" @bind="search"
+                       @bind:event="oninput" />
+            </div>
+            <div class="col-md-6 text-md-end text-muted small">
+                @Filtered().Count / @annees.Count année(s)
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ---------- Contenu ---------- *@
+@if (loadError is not null)
+{
+    <div class="alert alert-danger d-flex align-items-center" role="alert">
+        <span class="me-auto">@loadError</span>
+        <button class="btn btn-sm btn-outline-danger" @onclick="LoadAsync">Réessayer</button>
+    </div>
+}
+else if (loading)
+{
+    <div class="text-center text-muted py-5">
+        <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+        Chargement…
+    </div>
+}
+else
+{
+    var rows = Filtered();
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Année</th>
+                        <th>Périodes</th>
+                        <th>Statut</th>
+                        <th class="text-end pe-3">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in rows)
+                    {
+                        <tr @key="a.Id">
+                            <td class="ps-3">
+                                <div class="fw-semibold">@a.Libelle</div>
+                                <div class="text-muted small">
+                                    @a.DateDebut.ToString("dd/MM/yyyy") → @a.DateFin.ToString("dd/MM/yyyy")
+                                </div>
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        @onclick="() => TogglePeriodes(a.Id)">
+                                    @(expandedId == a.Id ? "Masquer" : "Afficher") (@a.Periodes.Count)
+                                </button>
+                            </td>
+                            <td>
+                                <span class="badge @StatutsAnnee.Badge(a.Statut)">@StatutsAnnee.Label(a.Statut)</span>
+                            </td>
+                            <td class="text-end text-nowrap pe-3">
+                                <AuthorizeView Roles="@AcademieRoles.Manage">
+                                    @if (!a.EstCloturee)
+                                    {
+                                        <button class="btn btn-sm btn-outline-primary"
+                                                @onclick="() => OpenEdit(a)">Modifier</button>
+                                        @if (!a.EstActive)
+                                        {
+                                            <button class="btn btn-sm btn-outline-success"
+                                                    @onclick="() => ActiverAsync(a)">Activer</button>
+                                        }
+                                        <button class="btn btn-sm btn-outline-warning"
+                                                @onclick="() => toClose = a">Clôturer</button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Lecture seule</span>
+                                    }
+                                </AuthorizeView>
+                            </td>
+                        </tr>
+
+                        @* ---------- Détail des périodes ---------- *@
+                        @if (expandedId == a.Id)
+                        {
+                            <tr>
+                                <td colspan="4" class="bg-light ps-4 pe-3 py-3">
+                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                        <span class="fw-semibold small text-uppercase text-muted me-auto">
+                                            Périodes de @a.Libelle
+                                        </span>
+                                        <AuthorizeView Roles="@AcademieRoles.Manage">
+                                            @if (!a.EstCloturee)
+                                            {
+                                                <button class="btn btn-sm btn-primary"
+                                                        @onclick="() => OpenCreatePeriode(a)">+ Ajouter</button>
+                                            }
+                                        </AuthorizeView>
+                                    </div>
+
+                                    @if (a.Periodes.Count == 0)
+                                    {
+                                        <div class="text-muted small">Aucune période définie pour cette année.</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="table-responsive">
+                                            <table class="table table-sm align-middle bg-white border rounded mb-0">
+                                                <thead>
+                                                    <tr class="table-light">
+                                                        <th class="ps-3">Période</th>
+                                                        <th>Début</th>
+                                                        <th>Fin</th>
+                                                        <th class="text-end pe-3">Actions</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var p in a.Periodes)
+                                                    {
+                                                        <tr @key="p.Id">
+                                                            <td class="ps-3">@p.Libelle</td>
+                                                            <td>@p.DateDebut.ToString("dd/MM/yyyy")</td>
+                                                            <td>@p.DateFin.ToString("dd/MM/yyyy")</td>
+                                                            <td class="text-end text-nowrap pe-3">
+                                                                <AuthorizeView Roles="@AcademieRoles.Manage">
+                                                                    @if (!a.EstCloturee)
+                                                                    {
+                                                                        <button class="btn btn-sm btn-outline-primary"
+                                                                                @onclick="() => OpenEditPeriode(a, p)">
+                                                                            Modifier
+                                                                        </button>
+                                                                        <button class="btn btn-sm btn-outline-danger"
+                                                                                @onclick="() => toDeletePeriode = (a, p)">
+                                                                            Supprimer
+                                                                        </button>
+                                                                    }
+                                                                </AuthorizeView>
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+
+                    @if (rows.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="4" class="text-center text-muted py-5">
+                                Aucune année académique pour le moment.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@* ---------- Modales ---------- *@
+@if (form is not null)
+{
+    <AnneeFormModal Form="form" Busy="saving" Error="@formError"
+                    OnSave="SaveAsync" OnCancel="() => form = null" />
+}
+
+@if (periodeForm is not null)
+{
+    <PeriodeFormModal Form="periodeForm" Busy="saving" Error="@formError"
+                      OnSave="SavePeriodeAsync" OnCancel="() => periodeForm = null" />
+}
+
+<ConfirmModal Show="@(toClose is not null)" Title="Clôturer l'année académique" ConfirmText="Clôturer"
+              ConfirmClass="btn-warning" Busy="busyAction" OnConfirm="CloseAsync"
+              OnCancel="() => toClose = null">
+    Clôturer <b>@toClose?.Libelle</b> ? L'année passera en <b>lecture seule</b> : plus aucune modification
+    (y compris des périodes) ne sera possible. Cette action est définitive.
+</ConfirmModal>
+
+<ConfirmModal Show="@(toDeletePeriode is not null)" Title="Supprimer la période" ConfirmText="Supprimer"
+              Busy="busyAction" OnConfirm="DeletePeriodeAsync"
+              OnCancel="() => toDeletePeriode = null">
+    Supprimer la période <b>@toDeletePeriode?.Item2.Libelle</b> de l'année
+    <b>@toDeletePeriode?.Item1.Libelle</b> ?
+</ConfirmModal>
+
+@code {
+    private List<Annee> annees = [];
+    private string search = "";
+    private bool loading = true;
+    private string? loadError;
+
+    private string? notice;
+    private bool noticeWarning;
+
+    private AnneeForm? form;
+    private PeriodeForm? periodeForm;
+    private bool saving;
+    private string? formError;
+
+    private Annee? toClose;
+    private (Annee, Periode)? toDeletePeriode;
+    private bool busyAction;
+
+    private int? expandedId;   // année dont les périodes sont affichées
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private List<Annee> Filtered()
+    {
+        var q = search.Trim();
+        return q == ""
+            ? annees
+            : annees.Where(a => a.Libelle.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private void TogglePeriodes(int id) => expandedId = expandedId == id ? null : id;
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        loadError = null;
+        try
+        {
+            annees = await AnneeApi.GetAllAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, message => loadError = message);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    // 401 : session expirée. On ferme la session, et le layout renvoie vers /login.
+    private void Fail(ApiException e, Action<string> show)
+    {
+        if (e.Status == HttpStatusCode.Unauthorized) Session.SignOut();
+        else show(e.Message);
+    }
+
+    private void Notify(string message, bool warning = false)
+    {
+        notice = message;
+        noticeWarning = warning;
+    }
+
+    // Remplace l'année retournée par l'API dans la liste locale
+    private void Upsert(Annee? updated)
+    {
+        if (updated is null) return;
+        var index = annees.FindIndex(a => a.Id == updated.Id);
+        if (index >= 0) annees[index] = updated;
+        else annees.Insert(0, updated);
+    }
+
+    // ---------- Années ----------
+    private void OpenCreate()
+    {
+        formError = null;
+        form = new AnneeForm();
+    }
+
+    private void OpenEdit(Annee a)
+    {
+        formError = null;
+        form = AnneeForm.From(a);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (form is null) return;
+        saving = true;
+        formError = null;
+        try
+        {
+            if (form.IsEdit)
+            {
+                var updated = await AnneeApi.UpdateAsync(form.Id!.Value, form);
+                Upsert(updated);
+                Notify($"L'année « {form.Libelle} » a été modifiée.");
+            }
+            else
+            {
+                var created = await AnneeApi.CreateAsync(form);
+                Upsert(created);
+                Notify($"L'année « {form.Libelle} » a été créée.");
+            }
+            form = null;
+        }
+        catch (ApiException e)
+        {
+            Fail(e, message => formError = message);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task ActiverAsync(Annee a)
+    {
+        try
+        {
+            var updated = await AnneeApi.ActiverAsync(a.Id);
+            Upsert(updated);
+            // RG-01 : l'ancienne année active repasse en brouillon → on recharge pour être sûr
+            annees = await AnneeApi.GetAllAsync();
+            Notify($"L'année « {a.Libelle} » est maintenant l'année active.");
+        }
+        catch (ApiException e)
+        {
+            Fail(e, message => Notify(message, warning: true));
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (toClose is null) return;
+        busyAction = true;
+        try
+        {
+            var updated = await AnneeApi.CloturerAsync(toClose.Id);
+            Upsert(updated);
+            Notify($"L'année « {toClose.Libelle} » est clôturée (lecture seule).");
+            toClose = null;
+        }
+        catch (ApiException e)
+        {
+            toClose = null;
+            Fail(e, message => Notify(message, warning: true));
+        }
+        finally
+        {
+            busyAction = false;
+        }
+    }
+
+    // ---------- Périodes ----------
+    private void OpenCreatePeriode(Annee a)
+    {
+        formError = null;
+        periodeForm = new PeriodeForm
+        {
+            AnneeId = a.Id,
+            DateDebut = a.DateDebut,
+            DateFin = a.DateFin
+        };
+    }
+
+    private void OpenEditPeriode(Annee a, Periode p)
+    {
+        formError = null;
+        periodeForm = PeriodeForm.From(a.Id, p);
+    }
+
+    private async Task SavePeriodeAsync()
+    {
+        if (periodeForm is null) return;
+        saving = true;
+        formError = null;
+        try
+        {
+            var updated = periodeForm.IsEdit
+                ? await AnneeApi.UpdatePeriodeAsync(periodeForm)
+                : await AnneeApi.AddPeriodeAsync(periodeForm.AnneeId, periodeForm);
+
+            Upsert(updated);
+            expandedId = periodeForm.AnneeId;
+            Notify(periodeForm.IsEdit
+                ? $"La période « {periodeForm.Libelle} » a été modifiée."
+                : $"La période « {periodeForm.Libelle} » a été ajoutée.");
+            periodeForm = null;
+        }
+        catch (ApiException e)
+        {
+            Fail(e, message => formError = message);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DeletePeriodeAsync()
+    {
+        if (toDeletePeriode is not { } target) return;
+        busyAction = true;
+        try
+        {
+            var updated = await AnneeApi.DeletePeriodeAsync(target.Item2.Id);
+            Upsert(updated);
+            Notify($"La période « {target.Item2.Libelle} » a été supprimée.");
+            toDeletePeriode = null;
+        }
+        catch (ApiException e)
+        {
+            toDeletePeriode = null;
+            Fail(e, message => Notify(message, warning: true));
+        }
+        finally
+        {
+            busyAction = false;
+        }
+    }
+}
