@@ -7,45 +7,251 @@
 
 <PageTitle>Babillard · e-Campus</PageTitle>
 
-<div class="mb-5 flex flex-wrap items-start justify-between gap-4">
+<style>
+    .bb-page {
+        --b-surface: #ffffff;
+        --b-alt: #fafbfd;
+        --b-hover: #eef3fb;
+        --b-border: #e1e6ef;
+        --b-line: #eef1f6;
+        --b-text: #1b1f27;
+        --b-muted: #6b7488;
+        --b-soft: #9aa2b3;
+        --b-primary: #2f5496;
+        --b-tint: #eef3fb;
+        --b-btn: #1f3864;
+        --b-btn-hover: #2a4a85;
+        --b-on-btn: #ffffff;
+        --b-ko-bg: #fde8e8; --b-ko: #c93b3b; --b-ko-line: #f5c2c2;
+        --b-exp-bg: #f1f3f7; --b-exp-border: #dde1e8; --b-exp-text: #6b7488;
+        --b-exp-chip: #e1e5ec;
+        --b-skel: #e3e9f2;
+        --b-dash: #cfd5dd;
+        --b-shadow: 0 1px 3px rgba(31, 56, 100, 0.05);
+        --b-shadow-hover: 0 10px 24px rgba(16, 24, 40, 0.08);
+        color: var(--b-text);
+        color-scheme: light;
+    }
+    html.dark .bb-page,
+    html[data-bs-theme="dark"] .bb-page {
+        --b-surface: #161c2b;
+        --b-alt: #121827;
+        --b-hover: #232c42;
+        --b-border: #2a3346;
+        --b-line: #232c42;
+        --b-text: #e6eaf2;
+        --b-muted: #9aa6bf;
+        --b-soft: #6f7a93;
+        --b-primary: #8fb0ff;
+        --b-tint: rgba(143, 176, 255, 0.15);
+        --b-btn: #8fb0ff;
+        --b-btn-hover: #a8c1ff;
+        --b-on-btn: #0f1420;
+        --b-ko-bg: rgba(255, 138, 138, 0.15); --b-ko: #ff8a8a; --b-ko-line: rgba(255, 138, 138, 0.4);
+        --b-exp-bg: #121827; --b-exp-border: #232c42; --b-exp-text: #6f7a93;
+        --b-exp-chip: #1c2538;
+        --b-skel: #1c2538;
+        --b-dash: #3a4560;
+        --b-shadow: none;
+        --b-shadow-hover: 0 10px 24px rgba(0, 0, 0, 0.4);
+        color-scheme: dark;
+    }
+
+    .bb-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+    .bb-title { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+    .bb-subtitle { margin-top: 0.25rem; font-size: 0.85rem; color: var(--b-muted); }
+
+    .bb-btn-primary {
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+        padding: 0.6rem 1rem; border: 0; border-radius: 0.5rem; cursor: pointer;
+        background: var(--b-btn); color: var(--b-on-btn);
+        font-size: 0.8rem; font-weight: 600; font-family: inherit;
+    }
+    .bb-btn-primary:hover { background: var(--b-btn-hover); }
+    .bb-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+        padding: 0.5rem 0.9rem; border-radius: 0.5rem; cursor: pointer;
+        background: var(--b-surface); color: var(--b-text);
+        border: 1px solid var(--b-border);
+        font-size: 0.8rem; font-weight: 600; font-family: inherit;
+    }
+    .bb-btn:hover { background: var(--b-hover); }
+    .bb-btn.accent { color: var(--b-primary); }
+    .bb-btn.danger { color: var(--b-ko); border-color: var(--b-ko-line); }
+    .bb-btn.danger:hover { background: var(--b-ko-bg); }
+    .bb-btn.sm { padding: 0.35rem 0.75rem; font-size: 0.75rem; }
+    @@media (max-width: 639.98px) { .bb-btn-primary { width: 100%; } }
+
+    .bb-filters {
+        margin-bottom: 1rem; padding: 1rem;
+        background: var(--b-surface); border: 1px solid var(--b-border);
+        border-radius: 0.75rem; box-shadow: var(--b-shadow);
+    }
+    .bb-filter-grid { display: grid; gap: 0.75rem; align-items: end; }
+    @@media (min-width: 992px) {
+        .bb-filter-grid { grid-template-columns: 5fr 2fr 2fr 3fr; }
+    }
+    .bb-label { display: block; margin-bottom: 0.375rem; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--b-muted); }
+    .bb-search {
+        display: flex; align-items: center; gap: 0.5rem; height: 38px; padding: 0 0.75rem;
+        background: var(--b-alt); color: var(--b-muted);
+        border: 1px solid var(--b-border); border-radius: 0.5rem;
+    }
+    .bb-search:focus-within { border-color: var(--b-primary); background: var(--b-surface); }
+    .bb-search input {
+        flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+        color: var(--b-text); font-size: 0.8rem; font-family: inherit;
+    }
+    .bb-search input::placeholder { color: var(--b-soft); }
+    .bb-date {
+        display: block; width: 100%; height: 38px; padding: 0 0.6rem;
+        background: var(--b-alt); color: var(--b-text);
+        border: 1px solid var(--b-border); border-radius: 0.5rem;
+        font-size: 0.8rem; font-family: inherit; outline: 0;
+    }
+    .bb-date:focus { border-color: var(--b-primary); background: var(--b-surface); }
+    .bb-reset-wrap { display: flex; }
+    @@media (min-width: 992px) { .bb-reset-wrap { justify-content: flex-end; } }
+    .bb-reset { height: 38px; }
+    .bb-field-error { margin-top: 0.5rem; font-size: 0.75rem; color: var(--b-ko); }
+
+    .bb-grid { display: grid; gap: 1rem; }
+    @@media (min-width: 768px) { .bb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .bb-grid.busy { pointer-events: none; opacity: 0.6; }
+
+    .bb-card {
+        display: flex; flex-direction: column; height: 100%; padding: 1.25rem;
+        background: var(--b-surface); border: 1px solid var(--b-border);
+        border-radius: 0.75rem; box-shadow: var(--b-shadow);
+        transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+    }
+    .bb-card:hover { transform: translateY(-2px); box-shadow: var(--b-shadow-hover); border-color: var(--b-primary); }
+    .bb-card.expired {
+        background: var(--b-exp-bg); border-color: var(--b-exp-border);
+        box-shadow: none; opacity: 0.8;
+    }
+    .bb-card.expired:hover { transform: none; box-shadow: none; border-color: var(--b-exp-border); }
+
+    .bb-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .bb-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; min-width: 0; }
+    .bb-chip {
+        display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+        padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+        background: var(--b-tint); color: var(--b-primary);
+        font-size: 11px; font-weight: 600;
+    }
+    .bb-card.expired .bb-chip { background: var(--b-exp-chip); color: var(--b-exp-text); }
+    .bb-chip.more { background: var(--b-alt); color: var(--b-muted); border: 1px solid var(--b-border); }
+    .bb-chip.flag { display: inline-flex; align-items: center; gap: 0.25rem; background: var(--b-exp-chip); color: var(--b-exp-text); }
+    .bb-date-text { flex-shrink: 0; font-size: 0.75rem; white-space: nowrap; color: var(--b-soft); }
+
+    .bb-card-title {
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        margin-bottom: 0.5rem; font-size: 1rem; font-weight: 600; line-height: 1.35;
+        color: var(--b-text); text-decoration: none;
+    }
+    .bb-card:hover .bb-card-title { color: var(--b-primary); }
+    .bb-card.expired .bb-card-title,
+    .bb-card.expired:hover .bb-card-title { color: var(--b-exp-text); }
+    .bb-excerpt {
+        display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+        margin-bottom: 1rem; font-size: 0.85rem; line-height: 1.6; color: var(--b-muted);
+    }
+    .bb-card.expired .bb-excerpt { color: var(--b-soft); }
+    .bb-expiry { display: flex; align-items: center; gap: 0.375rem; margin-bottom: 0.875rem; font-size: 11px; color: var(--b-soft); }
+    .bb-card.expired .bb-expiry { font-weight: 600; color: var(--b-exp-text); }
+
+    .bb-card-foot {
+        display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+        margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--b-line);
+    }
+    .bb-author { display: flex; align-items: center; gap: 0.75rem; min-width: 0; font-size: 0.75rem; color: var(--b-muted); }
+    .bb-author-name { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+    .bb-author-name span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .bb-avatar {
+        display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px;
+        border-radius: 50%; background: var(--b-tint); color: var(--b-primary);
+        font-size: 10px; font-weight: 700;
+    }
+    .bb-card.expired .bb-avatar { background: var(--b-exp-chip); color: var(--b-exp-text); }
+    .bb-clip { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+    .bb-more { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; font-size: 0.75rem; font-weight: 600; color: var(--b-primary); text-decoration: none; }
+    .bb-more:hover { text-decoration: underline; }
+    .bb-card.expired .bb-more { color: var(--b-exp-text); }
+    .bb-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--b-line); }
+
+    .bb-empty {
+        padding: 3rem 1rem; text-align: center;
+        background: var(--b-surface); border: 1px dashed var(--b-dash); border-radius: 0.75rem;
+    }
+    .bb-empty-icon {
+        display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 1rem;
+        border-radius: 50%; background: var(--b-tint); color: var(--b-primary);
+    }
+    .bb-empty-title { font-size: 1rem; font-weight: 600; }
+    .bb-empty-text { margin: 0.25rem 0 1rem; font-size: 0.8rem; color: var(--b-muted); }
+
+    .bb-alert {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+        padding: 0.75rem 0.9rem; border-radius: 0.5rem;
+        background: var(--b-ko-bg); color: var(--b-ko); font-size: 0.8rem;
+    }
+    .bb-alert span { margin-right: auto; }
+
+    .bb-skel-card { padding: 1.25rem; background: var(--b-surface); border: 1px solid var(--b-border); border-radius: 0.75rem; }
+    .bb-skel { display: block; border-radius: 0.375rem; background: var(--b-skel); animation: bb-pulse 1.4s ease-in-out infinite; }
+    @@keyframes bb-pulse { 50% { opacity: 0.5; } }
+
+    .bb-pager { display: flex; align-items: center; justify-content: center; gap: 0.375rem; margin-top: 1.25rem; }
+    .bb-pbtn {
+        min-width: 34px; height: 32px; padding: 0 0.75rem; cursor: pointer;
+        background: var(--b-surface); color: var(--b-text);
+        border: 1px solid var(--b-border); border-radius: 0.5rem;
+        font-size: 0.75rem; font-weight: 600; font-family: inherit;
+    }
+    .bb-pbtn:hover:not(:disabled):not(.active) { background: var(--b-hover); }
+    .bb-pbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .bb-pbtn.active { background: var(--b-btn); border-color: var(--b-btn); color: var(--b-on-btn); }
+    .bb-dots { padding: 0 0.25rem; color: var(--b-soft); }
+</style>
+
+<div class="bb-page">
+
+<div class="bb-head">
     <div>
-        <div class="text-[22px] font-bold leading-tight text-slate-900">Babillard</div>
-        <div class="mt-1 text-[13px] text-slate-500">Publications, annonces et partage de ressources.</div>
+        <div class="bb-title">Babillard</div>
+        <div class="bb-subtitle">Publications, annonces et partage de ressources.</div>
     </div>
-    <button type="button" @onclick="OpenCreate"
-            class="inline-flex items-center gap-2 rounded-lg! bg-[#1f3864] px-4 py-2.5 text-[13px]! font-semibold text-white transition hover:bg-[#2a4a85] max-sm:w-full max-sm:justify-center">
+    <button type="button" class="bb-btn-primary" @onclick="OpenCreate">
         <Icon Name="plus" Size="16" /> Nouvelle publication
     </button>
 </div>
 
 @* ---------- Filtres ---------- *@
-<section class="mb-4 rounded-xl border border-[#e1e6ef] bg-white p-4 shadow-[0_1px_3px_rgba(31,56,100,0.05)]"
-         aria-label="Filtres">
-    <div class="grid items-end gap-3 lg:grid-cols-12">
-        <div class="lg:col-span-5">
-            <label for="f-recherche" class="@Lbl">Recherche</label>
-            <div class="flex h-9.5 items-center gap-2 rounded-lg border border-[#e1e6ef] bg-slate-50 px-3 text-slate-400 focus-within:border-[#2f5496] focus-within:bg-white">
+<section class="bb-filters" aria-label="Filtres">
+    <div class="bb-filter-grid">
+        <div>
+            <label for="f-recherche" class="bb-label">Recherche</label>
+            <div class="bb-search">
                 <Icon Name="search" Size="16" />
                 <input id="f-recherche" type="search" autocomplete="off" placeholder="Titre, contenu, auteur…"
-                       value="@recherche" @oninput="OnSearchInput"
-                       class="min-w-0 flex-1 bg-transparent text-[13px]! text-slate-900 outline-none! placeholder:text-slate-400" />
+                       value="@recherche" @oninput="OnSearchInput" />
             </div>
         </div>
-        <div class="lg:col-span-2">
-            <label for="f-du" class="@Lbl">Du</label>
-            <input id="f-du" type="date" class="@DateCls" max="@(dateAu?.ToString("yyyy-MM-dd"))"
+        <div>
+            <label for="f-du" class="bb-label">Du</label>
+            <input id="f-du" type="date" class="bb-date" max="@(dateAu?.ToString("yyyy-MM-dd"))"
                    @bind="dateDu" @bind:after="OnFilterChanged" />
         </div>
-        <div class="lg:col-span-2">
-            <label for="f-au" class="@Lbl">Au</label>
-            <input id="f-au" type="date" class="@DateCls" min="@(dateDu?.ToString("yyyy-MM-dd"))"
+        <div>
+            <label for="f-au" class="bb-label">Au</label>
+            <input id="f-au" type="date" class="bb-date" min="@(dateDu?.ToString("yyyy-MM-dd"))"
                    @bind="dateAu" @bind:after="OnFilterChanged" />
         </div>
-        <div class="flex lg:col-span-3 lg:justify-end">
+        <div class="bb-reset-wrap">
             @if (HasFilters)
             {
-                <button type="button" @onclick="ResetFilters"
-                        class="inline-flex h-9.5 items-center gap-2 rounded-lg! border border-[#e1e6ef] bg-white px-3.5 text-[13px]! font-semibold text-slate-700 transition hover:bg-slate-100">
+                <button type="button" class="bb-btn bb-reset" @onclick="ResetFilters">
                     <Icon Name="x" Size="14" /> Réinitialiser
                 </button>
             }
@@ -54,144 +260,118 @@
 
     @if (DateRangeInvalid)
     {
-        <div class="mt-2 text-xs text-red-600">La date de début doit précéder la date de fin.</div>
+        <div class="bb-field-error">La date de début doit précéder la date de fin.</div>
     }
 </section>
 
-@* ---------- Résumé ---------- *@
-
-@* ---------- Liste ---------- *@
+@*  Liste  *@
 @if (loading && resultat.Items.Count == 0)
 {
-    <div class="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Chargement des publications">
+    <div class="bb-grid" aria-busy="true" aria-label="Chargement des publications">
         @for (var i = 0; i < 6; i++)
         {
-            <div class="rounded-xl border border-[#e1e6ef] bg-white p-5">
-                <span class="@Skel mb-3.5 block h-4.5 w-[40%]"></span>
-                <span class="@Skel mb-2.5 block h-5.5 w-[85%]"></span>
-                <span class="@Skel mb-1.5 block h-3.5 w-full"></span>
-                <span class="@Skel mb-5 block h-3.5 w-[70%]"></span>
-                <span class="@Skel block h-6 w-[50%]"></span>
+            <div class="bb-skel-card">
+                <span class="bb-skel" style="height:18px;width:40%;margin-bottom:14px"></span>
+                <span class="bb-skel" style="height:22px;width:85%;margin-bottom:10px"></span>
+                <span class="bb-skel" style="height:14px;width:100%;margin-bottom:6px"></span>
+                <span class="bb-skel" style="height:14px;width:70%;margin-bottom:20px"></span>
+                <span class="bb-skel" style="height:24px;width:50%"></span>
             </div>
         }
     </div>
 }
 else if (loadError is not null)
 {
-    <div class="flex flex-wrap items-center gap-3 rounded-lg bg-red-50 px-3.5 py-3 text-[13px] text-red-700" role="alert">
-        <span class="mr-auto">@loadError</span>
-        <button type="button" @onclick="LoadAsync"
-                class="rounded-lg! border border-red-200 bg-white px-3 py-1.5 text-xs! font-semibold text-red-700 transition hover:bg-red-50">
-            Réessayer
-        </button>
+    <div class="bb-alert" role="alert">
+        <span>@loadError</span>
+        <button type="button" class="bb-btn sm danger" @onclick="LoadAsync">Réessayer</button>
     </div>
 }
 else if (resultat.Items.Count == 0)
 {
-    <div class="rounded-xl border border-dashed border-[#cfd5dd] bg-white px-4 py-12 text-center">
-        <span class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-[#eef3fb] text-[#5b7db5]">
-            <Icon Name="message" Size="26" />
-        </span>
+    <div class="bb-empty">
+        <span class="bb-empty-icon"><Icon Name="message" Size="26" /></span>
         @if (HasFilters)
         {
-            <div class="text-base font-semibold text-slate-900">Aucune publication ne correspond</div>
-            <div class="mb-4 mt-1 text-[13px] text-slate-500">Essayez d'autres mots-clés ou élargissez la période.</div>
-            <button type="button" @onclick="ResetFilters"
-                    class="rounded-lg! border border-[#e1e6ef] bg-white px-4 py-2 text-[13px]! font-semibold text-slate-800 transition hover:bg-slate-100">
-                Réinitialiser les filtres
-            </button>
+            <div class="bb-empty-title">Aucune publication ne correspond</div>
+            <div class="bb-empty-text">Essayez d'autres mots-clés ou élargissez la période.</div>
+            <button type="button" class="bb-btn" @onclick="ResetFilters">Réinitialiser les filtres</button>
         }
         else
         {
-            <div class="text-base font-semibold text-slate-900">Aucune publication pour le moment</div>
-            <div class="mb-4 mt-1 text-[13px] text-slate-500">Soyez le premier à partager une annonce ou une ressource.</div>
-            <button type="button" @onclick="OpenCreate"
-                    class="rounded-lg! bg-[#1f3864] px-4 py-2 text-[13px]! font-semibold text-white transition hover:bg-[#2a4a85]">
-                Créer une publication
-            </button>
+            <div class="bb-empty-title">Aucune publication pour le moment</div>
+            <div class="bb-empty-text">Soyez le premier à partager une annonce ou une ressource.</div>
+            <button type="button" class="bb-btn-primary" @onclick="OpenCreate">Créer une publication</button>
         }
     </div>
 }
 else
 {
-    <div class="grid gap-4 md:grid-cols-2 @(loading ? "pointer-events-none opacity-60" : "")">
+    <div class="bb-grid @(loading ? "busy" : "")">
         @foreach (var pub in resultat.Items)
         {
             var cibles = pub.CiblesLibelles ?? [];
             var expiree = IsExpired(pub);
 
-            <article class="@CardCls(expiree)">
+            <article class="bb-card @(expiree ? "expired" : "")">
 
-                @* Pastilles + date *@
-                <div class="mb-3 flex items-start justify-between gap-3">
-                    <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                <div class="bb-card-top">
+                    <div class="bb-chips">
                         @if (expiree)
                         {
-                            <span class="inline-flex items-center gap-1 rounded-full bg-slate-300 px-2.5 py-0.75 text-[11px] font-semibold text-slate-700">
-                                <Icon Name="clock" Size="12" /> Expirée
-                            </span>
+                            <span class="bb-chip flag"><Icon Name="clock" Size="12" /> Expirée</span>
                         }
                         @foreach (var cible in cibles.Take(3))
                         {
-                            <span class="@ChipCls(expiree)" title="@cible">@cible</span>
+                            <span class="bb-chip" title="@cible">@cible</span>
                         }
                         @if (cibles.Count > 3)
                         {
-                            <span class="@Chip bg-slate-100 text-slate-600" title="@string.Join(", ", cibles.Skip(3))">+@(cibles.Count - 3)</span>
+                            <span class="bb-chip more" title="@string.Join(", ", cibles.Skip(3))">+@(cibles.Count - 3)</span>
                         }
                     </div>
-                    <time class="shrink-0 text-xs whitespace-nowrap text-slate-400" datetime="@pub.DatePublication.ToString("s")">
+                    <time class="bb-date-text" datetime="@pub.DatePublication.ToString("s")">
                         @pub.DatePublication.ToString("dd/MM/yyyy")
                     </time>
                 </div>
 
-                @* Titre *@
-                <a href="/babillard/@pub.Id"
-                   class="mb-2 line-clamp-2 text-[16px] font-semibold leading-snug no-underline! @(expiree ? "text-slate-500!" : "text-slate-900! group-hover:text-[#2f5496]!")">
-                    @pub.Titre
-                </a>
+                <a href="/babillard/@pub.Id" class="bb-card-title">@pub.Titre</a>
 
-                <div class="mb-4 line-clamp-3 text-[13.5px] leading-relaxed @(expiree ? "text-slate-400" : "text-slate-500")">
-                    @pub.Extrait
-                </div>
+                <div class="bb-excerpt">@pub.Extrait</div>
 
                 @if (pub.DateExpiration.HasValue)
                 {
-                    <div class="mb-3.5 flex items-center gap-1.5 text-[11px] @(expiree ? "font-semibold text-slate-500" : "text-slate-400")">
+                    <div class="bb-expiry">
                         <Icon Name="calendar" Size="12" />
                         <span>@(expiree ? "Expirée le" : "Expire le") @pub.DateExpiration.Value.ToString("dd/MM/yyyy")</span>
                     </div>
                 }
 
-                @* Pied *@
-                <div class="mt-auto flex items-center justify-between gap-2 border-t border-[#eef1f6] pt-3">
-                    <div class="flex min-w-0 items-center gap-3 text-xs text-slate-500">
-                        <span class="flex min-w-0 items-center gap-2">
-                            <span class="@AvatarCls(expiree)" aria-hidden="true">@Initiales(pub.AuteurNom)</span>
-                            <span class="truncate font-medium">@pub.AuteurNom</span>
+                <div class="bb-card-foot">
+                    <div class="bb-author">
+                        <span class="bb-author-name">
+                            <span class="bb-avatar" aria-hidden="true">@Initiales(pub.AuteurNom)</span>
+                            <span>@pub.AuteurNom</span>
                         </span>
                         @if (pub.NbPiecesJointes > 0)
                         {
-                            <span class="inline-flex items-center gap-1 whitespace-nowrap" title="@pub.NbPiecesJointes pièce(s) jointe(s)">
+                            <span class="bb-clip" title="@pub.NbPiecesJointes pièce(s) jointe(s)">
                                 <Icon Name="paperclip" Size="14" /> @pub.NbPiecesJointes
                             </span>
                         }
                     </div>
-                    <a href="/babillard/@pub.Id"
-                       class="inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap no-underline! @(expiree ? "text-slate-500!" : "text-[#2f5496]!") hover:underline!">
+                    <a href="/babillard/@pub.Id" class="bb-more">
                         Lire la suite <Icon Name="arrow-right" Size="13" />
                     </a>
                 </div>
 
                 @if (pub.EstModifiable)
                 {
-                    <div class="mt-3 flex gap-2 border-t border-[#eef1f6] pt-3">
-                        <button type="button" @onclick="() => OpenEdit(pub.Id)"
-                                class="inline-flex items-center gap-1.5 rounded-lg! border border-[#e1e6ef] bg-white px-3 py-1.5 text-xs! font-semibold text-[#2f5496] transition hover:bg-[#eef3fb]">
+                    <div class="bb-actions">
+                        <button type="button" class="bb-btn sm accent" @onclick="() => OpenEdit(pub.Id)">
                             <Icon Name="edit" Size="14" /> Modifier
                         </button>
-                        <button type="button" @onclick="() => OpenDelete(pub.Id, pub.Titre)"
-                                class="inline-flex items-center gap-1.5 rounded-lg! border border-red-200 bg-white px-3 py-1.5 text-xs! font-semibold text-red-600 transition hover:bg-red-50">
+                        <button type="button" class="bb-btn sm danger" @onclick="() => OpenDelete(pub.Id, pub.Titre)">
                             <Icon Name="trash" Size="14" /> Supprimer
                         </button>
                     </div>
@@ -203,30 +383,32 @@ else
     @* ---------- Pagination ---------- *@
     @if (TotalPages > 1)
     {
-        <nav class="mt-5 flex items-center justify-center gap-1.5" aria-label="Pagination des publications">
-            <button type="button" aria-label="Page précédente" disabled="@(page <= 1)"
-                    @onclick="() => ChangePage(page - 1)" class="@PagerBtn px-3">‹</button>
+        <nav class="bb-pager" aria-label="Pagination des publications">
+            <button type="button" class="bb-pbtn" aria-label="Page précédente" disabled="@(page <= 1)"
+                    @onclick="() => ChangePage(page - 1)">‹</button>
 
             @foreach (var p in PageItems())
             {
                 if (p == 0)
                 {
-                    <span class="px-1 text-slate-400">…</span>
+                    <span class="bb-dots">…</span>
                 }
                 else
                 {
                     var pageNum = p;
-                    <button type="button" aria-label="Page @pageNum" aria-current="@(pageNum == page ? "page" : null)"
-                            @onclick="() => ChangePage(pageNum)"
-                            class="@PagerBtn min-w-8.5 @(pageNum == page ? "border-[#1f3864]! bg-[#1f3864]! text-white!" : "")">@pageNum</button>
+                    <button type="button" class="bb-pbtn @(pageNum == page ? "active" : "")"
+                            aria-label="Page @pageNum" aria-current="@(pageNum == page ? "page" : null)"
+                            @onclick="() => ChangePage(pageNum)">@pageNum</button>
                 }
             }
 
-            <button type="button" aria-label="Page suivante" disabled="@(page >= TotalPages)"
-                    @onclick="() => ChangePage(page + 1)" class="@PagerBtn px-3">›</button>
+            <button type="button" class="bb-pbtn" aria-label="Page suivante" disabled="@(page >= TotalPages)"
+                    @onclick="() => ChangePage(page + 1)">›</button>
         </nav>
     }
 }
+
+</div>
 
 @*  Modals  *@
 @if (form is not null)
@@ -242,32 +424,6 @@ else
 </ConfirmModal>
 
 @code {
-    // Classes Tailwind réutilisées ("!" = prioritaire sur Bootstrap)
-    private const string Lbl = "mb-1.5 block! text-[11px] font-bold uppercase tracking-widest text-[#6b7488]";
-    private const string DateCls =
-        "h-[38px] w-full rounded-lg! border border-[#e1e6ef] bg-slate-50 px-[10px] text-[13px]! text-slate-900 " +
-        "outline-none! focus:border-[#2f5496] focus:bg-white";
-    private const string Skel = "animate-pulse rounded-md bg-slate-200";
-    private const string Chip =
-        "inline-block max-w-[160px] truncate rounded-full px-[10px] py-[3px] text-[11px] font-semibold whitespace-nowrap";
-    private const string PagerBtn =
-        "h-8 rounded-lg! border border-[#e1e6ef] bg-white text-xs! font-semibold text-slate-900 transition " +
-        "hover:bg-[#f3f5f9] disabled:cursor-not-allowed disabled:opacity-45";
-
-    // Carte normale, ou grisée si la publication a expiré
-    private static string CardCls(bool expiree) =>
-        "group flex h-full flex-col rounded-xl border p-[20px] transition " +
-        (expiree
-            ? "border-slate-200 bg-slate-100 opacity-70 grayscale"
-            : "border-[#e1e6ef] bg-white shadow-[0_1px_3px_rgba(31,56,100,0.05)] hover:-translate-y-0.5 hover:border-[#cfd8e6] hover:shadow-[0_10px_24px_rgba(16,24,40,0.08)]");
-
-    private static string ChipCls(bool expiree) =>
-        Chip + (expiree ? " bg-slate-200 text-slate-500" : " bg-[#eef3fb] text-[#2f5496]");
-
-    private static string AvatarCls(bool expiree) =>
-        "grid size-7 shrink-0 place-items-center rounded-full text-[10px] font-bold " +
-        (expiree ? "bg-slate-200 text-slate-500" : "bg-[#eef3fb] text-[#2f5496]");
-
     // Expirée = date d'expiration passée
     private static bool IsExpired(PublicationListeDto pub) =>
         pub.DateExpiration.HasValue && pub.DateExpiration.Value < DateTime.Now;

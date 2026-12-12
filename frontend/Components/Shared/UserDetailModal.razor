@@ -1,113 +1,499 @@
-@* Modal de détail d'un utilisateur (Tailwind) *@
-<div class="fixed inset-0 z-1060 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4"
-     @onclick="() => OnClose.InvokeAsync()">
+<style>
+    .ud-overlay {
+        --d-surface: #ffffff;
+        --d-alt: #fafbfd;
+        --d-hover: #eef3fb;
+        --d-border: #e1e6ef;
+        --d-text: #1b1f27;
+        --d-muted: #6b7488;
+        --d-primary: #2f5496;
+        --d-tint: #eef3fb;
+        --d-avatar: #1f3864;
+        --d-on-avatar: #ffffff;
+        --d-ok-bg: #e3f6ec;
+        --d-ok: #1f8f5f;
+        --d-ko-bg: #fde8e8;
+        --d-ko: #c93b3b;
+        --d-warn-bg: #fff4d9;
+        --d-warn: #a86a00;
+        --d-sky-bg: #e0f2fe;
+        --d-sky: #075985;
+        --d-violet-bg: #ede9fe;
+        --d-violet: #5b21b6;
+        --d-amber-bg: #fef3c7;
+        --d-amber: #92400e;
+        --d-admin-bg: #0f172a;
+        --d-admin: #ffffff;
 
-    <div class="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
-         role="dialog" aria-modal="true" aria-labelledby="detail-title" @onclick:stopPropagation="true">
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background: rgba(15, 20, 32, 0.55);
+        backdrop-filter: blur(3px);
+        color-scheme: light;
+    }
 
-        @* ---------- En-tête ---------- *@
-        <div class="flex items-center gap-3.5 border-b border-[#e1e6ef] px-5 py-4">
-            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eef3fb] text-[#2f5496]">
+    html.dark .ud-overlay,
+    html[data-bs-theme="dark"] .ud-overlay {
+        --d-surface: #161c2b;
+        --d-alt: #121827;
+        --d-hover: #232c42;
+        --d-border: #2a3346;
+        --d-text: #e6eaf2;
+        --d-muted: #9aa6bf;
+        --d-primary: #8fb0ff;
+        --d-tint: rgba(143, 176, 255, 0.15);
+        --d-avatar: #8fb0ff;
+        --d-on-avatar: #0f1420;
+        --d-ok-bg: rgba(62, 207, 142, 0.15);
+        --d-ok: #3ecf8e;
+        --d-ko-bg: rgba(255, 138, 138, 0.15);
+        --d-ko: #ff8a8a;
+        --d-warn-bg: rgba(251, 191, 36, 0.15);
+        --d-warn: #fbbf24;
+        --d-sky-bg: rgba(56, 189, 248, 0.15);
+        --d-sky: #7dd3fc;
+        --d-violet-bg: rgba(167, 139, 250, 0.18);
+        --d-violet: #c4b5fd;
+        --d-amber-bg: rgba(251, 191, 36, 0.15);
+        --d-amber: #fcd34d;
+        --d-admin-bg: #e6eaf2;
+        --d-admin: #0f1420;
+        color-scheme: dark;
+    }
+
+    @@media (min-width: 640px) {
+        .ud-overlay {
+            align-items: center;
+            padding: 1rem;
+        }
+    }
+
+    .ud-card {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 42rem;
+        max-height: 94vh;
+        overflow: hidden;
+        background: var(--d-surface);
+        color: var(--d-text);
+        border: 1px solid var(--d-border);
+        border-radius: 1rem 1rem 0 0;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    @@media (min-width: 640px) {
+        .ud-card {
+            border-radius: 1rem;
+        }
+    }
+
+    .ud-head {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--d-border);
+    }
+
+    .ud-head-icon {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 40px;
+        height: 40px;
+        border-radius: 0.75rem;
+        background: var(--d-tint);
+        color: var(--d-primary);
+    }
+
+    .ud-head-text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .ud-title {
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .ud-sub {
+        margin-top: 0.15rem;
+        font-size: 0.75rem;
+        color: var(--d-muted);
+    }
+
+    .ud-close {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        color: var(--d-muted);
+        cursor: pointer;
+    }
+
+    .ud-close:hover {
+        background: var(--d-hover);
+        color: var(--d-primary);
+    }
+
+    .ud-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        padding: 1.25rem;
+    }
+
+    .ud-profile {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 1rem;
+        background: var(--d-alt);
+        border: 1px solid var(--d-border);
+        border-radius: 0.75rem;
+    }
+
+    .ud-avatar {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: var(--d-avatar);
+        color: var(--d-on-avatar);
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+
+    .ud-profile-text {
+        min-width: 0;
+    }
+
+    .ud-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 1.1rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .ud-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+        margin-top: 0.4rem;
+    }
+
+    .ud-pill {
+        display: inline-block;
+        padding: 0.15rem 0.65rem;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        background: var(--d-alt);
+        color: var(--d-text);
+    }
+
+    .ud-pill.ok {
+        background: var(--d-ok-bg);
+        color: var(--d-ok);
+    }
+
+    .ud-pill.ko {
+        background: var(--d-ko-bg);
+        color: var(--d-ko);
+    }
+
+    .ud-pill.warn {
+        background: var(--d-warn-bg);
+        color: var(--d-warn);
+    }
+
+    .ud-pill.admin {
+        background: var(--d-admin-bg);
+        color: var(--d-admin);
+    }
+
+    .ud-pill.responsable {
+        background: var(--d-tint);
+        color: var(--d-primary);
+    }
+
+    .ud-pill.enseignant {
+        background: var(--d-sky-bg);
+        color: var(--d-sky);
+    }
+
+    .ud-pill.etudiant {
+        background: var(--d-violet-bg);
+        color: var(--d-violet);
+    }
+
+    .ud-pill.parent {
+        background: var(--d-amber-bg);
+        color: var(--d-amber);
+    }
+
+    .ud-pill.outline {
+        background: var(--d-surface);
+        border: 1px solid var(--d-border);
+        color: var(--d-text);
+    }
+
+    .ud-section {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--d-muted);
+    }
+
+    .ud-section::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--d-border);
+    }
+
+    .ud-grid {
+        display: grid;
+        gap: 1rem;
+    }
+
+    @@media (min-width: 640px) {
+        .ud-grid.cols-2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .ud-key {
+        margin-bottom: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--d-muted);
+    }
+
+    .ud-val {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--d-text);
+    }
+
+    .ud-val.break {
+        word-break: break-all;
+    }
+
+    .ud-empty {
+        font-size: 0.75rem;
+        color: var(--d-muted);
+    }
+
+    .ud-people {
+        display: grid;
+        gap: 0.5rem;
+    }
+
+    @@media (min-width: 640px) {
+        .ud-people {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .ud-person {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        padding: 0.625rem 0.75rem;
+        background: var(--d-surface);
+        border: 1px solid var(--d-border);
+        border-radius: 0.5rem;
+    }
+
+    .ud-mini {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--d-tint);
+        color: var(--d-primary);
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .ud-person-text {
+        min-width: 0;
+    }
+
+    .ud-person-name {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .ud-person-mail {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.75rem;
+        color: var(--d-muted);
+    }
+
+    .ud-foot {
+        display: flex;
+        flex-direction: column-reverse;
+        gap: 0.5rem;
+        padding: 0.875rem 1.25rem;
+        background: var(--d-alt);
+        border-top: 1px solid var(--d-border);
+    }
+
+    @@media (min-width: 640px) {
+        .ud-foot {
+            flex-direction: row;
+            justify-content: flex-end;
+        }
+    }
+
+    .ud-btn {
+        padding: 0.6rem 1.1rem;
+        border-radius: 0.5rem;
+        cursor: pointer;
+        border: 1px solid var(--d-border);
+        background: var(--d-surface);
+        color: var(--d-text);
+        font-size: 0.875rem;
+        font-weight: 600;
+        font-family: inherit;
+    }
+
+    .ud-btn:hover {
+        background: var(--d-hover);
+    }
+</style>
+
+<div class="ud-overlay" @onclick="() => OnClose.InvokeAsync()">
+    <div class="ud-card" role="dialog" aria-modal="true" aria-labelledby="detail-title" @onclick:stopPropagation="true">
+
+        <div class="ud-head">
+            <span class="ud-head-icon">
                 <Icon Name="user" Size="20" />
             </span>
-            <div class="min-w-0 flex-1">
-                <div id="detail-title" class="text-base font-bold leading-tight text-slate-900">Détails de l'utilisateur
-                </div>
-                <div class="mt-0.5 text-xs text-slate-500">Consultez les informations du compte.</div>
+            <div class="ud-head-text">
+                <div id="detail-title" class="ud-title">Détails de l'utilisateur</div>
+                <div class="ud-sub">Consultez les informations du compte.</div>
             </div>
-            <button type="button" aria-label="Fermer"
-                    class="grid size-8 place-items-center rounded-lg! text-slate-500 transition hover:bg-[#eef3fb] hover:text-[#2f5496]"
-                    @onclick="() => OnClose.InvokeAsync()">
+            <button type="button" class="ud-close" aria-label="Fermer" @onclick="() => OnClose.InvokeAsync()">
                 <Icon Name="x" Size="18" />
             </button>
         </div>
 
-        @* ---------- Corps ---------- *@
-        <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+        <div class="ud-body">
 
             @* Carte profil *@
-            <div class="flex items-center gap-4 rounded-xl border border-[#e1e6ef] bg-slate-50 p-4">
-                <div
-                    class="grid size-16 shrink-0 place-items-center rounded-full bg-[#1f3864] text-xl font-bold text-white">
-                    @Initials(User.FullName)
-                </div>
-                <div class="min-w-0">
-                    <div class="truncate text-lg font-bold leading-tight text-slate-900">@User.FullName</div>
-                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <span class="@Pill @RoleBadge(User.Role)">@Roles.Label(User.Role)</span>
+            <div class="ud-profile">
+                <div class="ud-avatar">@Initials(User.FullName)</div>
+                <div class="ud-profile-text">
+                    <div class="ud-name">@User.FullName</div>
+                    <div class="ud-badges">
+                        <span class="ud-pill @RoleClass(User.Role)">@Roles.Label(User.Role)</span>
                         @if (!User.IsActive)
                         {
-                            <span class="@Pill bg-[#fde8e8] text-[#c93b3b]">Désactivé</span>
+                            <span class="ud-pill ko">Désactivé</span>
                         }
                         else if (User.MustChangePassword)
                         {
-                            <span class="@Pill bg-[#fff4d9] text-[#a86a00]">Jamais connecté</span>
+                            <span class="ud-pill warn">Jamais connecté</span>
                         }
                         else
                         {
-                            <span class="@Pill bg-[#e3f6ec] text-[#1f8f5f]">Actif</span>
+                            <span class="ud-pill ok">Actif</span>
                         }
                     </div>
                 </div>
             </div>
 
             @* Informations générales *@
-            <div class="@Section">Informations générales</div>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="ud-section">Informations générales</div>
+            <div class="ud-grid cols-2">
                 <div>
-                    <div class="@Key">Email</div>
-                    <div class="@Val break-all">@User.Email</div>
+                    <div class="ud-key">Email</div>
+                    <div class="ud-val break">@User.Email</div>
                 </div>
                 <div>
-                    <div class="@Key">Téléphone</div>
-                    <div class="@Val">@(User.Phone ?? "—")</div>
+                    <div class="ud-key">Téléphone</div>
+                    <div class="ud-val">@(User.Phone ?? "—")</div>
                 </div>
                 <div>
-                    <div class="@Key">Matricule</div>
-                    <div class="@Val">@(User.Matricule ?? "—")</div>
+                    <div class="ud-key">Matricule</div>
+                    <div class="ud-val">@(User.Matricule ?? "—")</div>
                 </div>
             </div>
 
             @* Informations selon le rôle *@
-            <div class="@Section pt-1">Informations @(Roles.Label(User.Role).ToLowerInvariant())</div>
+            <div class="ud-section">Informations @(Roles.Label(User.Role).ToLowerInvariant())</div>
 
             @switch (User.Role)
             {
                 case Roles.Etudiant:
-                    <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="ud-grid cols-2">
                         <div>
-                            <div class="@Key">Date de naissance</div>
-                            <div class="@Val">@(User.BirthDate ?? "—")</div>
+                            <div class="ud-key">Date de naissance</div>
+                            <div class="ud-val">@(User.BirthDate ?? "—")</div>
                         </div>
                         <div>
-                            <div class="@Key">Classe</div>
+                            <div class="ud-key">Classe</div>
                             @if (!string.IsNullOrEmpty(User.ClasseLibelle))
                             {
-                                <span class="@Pill border border-[#e1e6ef] bg-white text-slate-800">@User.ClasseLibelle</span>
+                                <span class="ud-pill outline">@User.ClasseLibelle</span>
                             }
                             else
                             {
-                                <div class="@Val">—</div>
+                                <div class="ud-val">—</div>
                             }
                         </div>
                     </div>
 
                     <div>
-                        <div class="@Key mb-2!">Parents / tuteurs</div>
+                        <div class="ud-key" style="margin-bottom:0.5rem">Parents / tuteurs</div>
                         @if (Parents.Count == 0)
                         {
-                            <div class="text-xs text-slate-500">Aucun parent enregistré.</div>
+                            <div class="ud-empty">Aucun parent enregistré.</div>
                         }
                         else
                         {
-                            <div class="grid gap-2 sm:grid-cols-2">
+                            <div class="ud-people">
                                 @foreach (var p in Parents)
                                 {
-                                    <div class="@PersonCard">
-                                        <span class="@MiniAvatar">@Initials(p.FullName)</span>
-                                        <span class="min-w-0">
-                                            <span class="block truncate text-[13px] font-semibold text-slate-900">@p.FullName</span>
-                                            <span class="block truncate text-xs text-slate-500">@p.Email</span>
+                                    <div class="ud-person">
+                                        <span class="ud-mini">@Initials(p.FullName)</span>
+                                        <span class="ud-person-text">
+                                            <span class="ud-person-name">@p.FullName</span>
+                                            <span class="ud-person-mail">@p.Email</span>
                                         </span>
                                     </div>
                                 }
@@ -118,46 +504,46 @@
 
                 case Roles.Enseignant:
                     <div>
-                        <div class="@Key">Spécialité</div>
-                        <div class="@Val">@(User.Speciality ?? "—")</div>
+                        <div class="ud-key">Spécialité</div>
+                        <div class="ud-val">@(User.Speciality ?? "—")</div>
                     </div>
                     break;
 
                 case Roles.Responsable:
                     <div>
-                        <div class="@Key">Département</div>
-                        <div class="@Val">@(User.Department ?? "—")</div>
+                        <div class="ud-key">Département</div>
+                        <div class="ud-val">@(User.Department ?? "—")</div>
                     </div>
                     break;
 
                 case Roles.Parent:
-                    <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="ud-grid cols-2">
                         <div>
-                            <div class="@Key">Profession</div>
-                            <div class="@Val">@(User.Profession ?? "—")</div>
+                            <div class="ud-key">Profession</div>
+                            <div class="ud-val">@(User.Profession ?? "—")</div>
                         </div>
                         <div>
-                            <div class="@Key">Adresse</div>
-                            <div class="@Val">@(User.Address ?? "—")</div>
+                            <div class="ud-key">Adresse</div>
+                            <div class="ud-val">@(User.Address ?? "—")</div>
                         </div>
                     </div>
 
                     <div>
-                        <div class="@Key mb-2!">Enfants</div>
+                        <div class="ud-key" style="margin-bottom:0.5rem">Enfants</div>
                         @if (Children.Count == 0)
                         {
-                            <div class="text-xs text-slate-500">Aucun enfant enregistré.</div>
+                            <div class="ud-empty">Aucun enfant enregistré.</div>
                         }
                         else
                         {
-                            <div class="grid gap-2 sm:grid-cols-2">
+                            <div class="ud-people">
                                 @foreach (var c in Children)
                                 {
-                                    <div class="@PersonCard">
-                                        <span class="@MiniAvatar">@Initials(c.FullName)</span>
-                                        <span class="min-w-0">
-                                            <span class="block truncate text-[13px] font-semibold text-slate-900">@c.FullName</span>
-                                            <span class="block truncate text-xs text-slate-500">@c.Email</span>
+                                    <div class="ud-person">
+                                        <span class="ud-mini">@Initials(c.FullName)</span>
+                                        <span class="ud-person-text">
+                                            <span class="ud-person-name">@c.FullName</span>
+                                            <span class="ud-person-mail">@c.Email</span>
                                         </span>
                                     </div>
                                 }
@@ -167,18 +553,13 @@
                     break;
 
                 default:
-                    <div class="text-xs text-slate-500">Aucune information supplémentaire.</div>
+                    <div class="ud-empty">Aucune information supplémentaire.</div>
                     break;
             }
         </div>
 
-        @* ---------- Pied ---------- *@
-        <div
-            class="flex flex-col-reverse gap-2 border-t border-[#e1e6ef] bg-slate-50 px-5 py-3.5 sm:flex-row sm:justify-end">
-            <button type="button" @onclick="() => OnClose.InvokeAsync()"
-                    class="rounded-lg! border border-[#e1e6ef] bg-white px-4 py-2.5 text-sm! font-semibold text-slate-800 transition hover:bg-slate-100">
-                Fermer
-            </button>
+        <div class="ud-foot">
+            <button type="button" class="ud-btn" @onclick="() => OnClose.InvokeAsync()">Fermer</button>
         </div>
     </div>
 </div>
@@ -188,18 +569,6 @@
     [Parameter] public IReadOnlyList<UserResponse> Parents { get; set; } = [];
     [Parameter] public IReadOnlyList<UserResponse> Children { get; set; } = [];
     [Parameter] public EventCallback OnClose { get; set; }
-
-    // Classes Tailwind réutilisées ("!" = prioritaire sur Bootstrap)
-    private const string Section =
-        "flex items-center gap-3 text-[11px] font-bold uppercase leading-none tracking-widest text-slate-500 " +
-        "after:h-px after:flex-1 after:bg-[#e1e6ef]";
-    private const string Key = "mb-1 text-xs font-medium text-slate-500";
-    private const string Val = "text-sm font-semibold text-slate-900";
-    private const string Pill = "inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap";
-    private const string PersonCard =
-        "flex items-center gap-2.5 rounded-lg border border-[#e1e6ef] bg-white px-3 py-2.5";
-    private const string MiniAvatar =
-        "grid size-8 shrink-0 place-items-center rounded-full bg-[#eef3fb] text-[11px] font-bold text-[#2f5496]";
 
     private static string Initials(string fullName)
     {
@@ -212,13 +581,13 @@
         };
     }
 
-    private static string RoleBadge(string role) => role switch
+    private static string RoleClass(string role) => role switch
     {
-        Roles.Admin => "bg-slate-900 text-white",
-        Roles.Responsable => "bg-[#eef3fb] text-[#2f5496]",
-        Roles.Enseignant => "bg-sky-100 text-sky-800",
-        Roles.Etudiant => "bg-violet-100 text-violet-800",
-        Roles.Parent => "bg-amber-100 text-amber-800",
-        _ => "bg-slate-100 text-slate-700"
+        Roles.Admin => "admin",
+        Roles.Responsable => "responsable",
+        Roles.Enseignant => "enseignant",
+        Roles.Etudiant => "etudiant",
+        Roles.Parent => "parent",
+        _ => ""
     };
 }

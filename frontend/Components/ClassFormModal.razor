@@ -1,127 +1,525 @@
-@* Formulaire de création / modification d'une classe (Tailwind) *@
-<div class="fixed inset-0 z-1060 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4"
-     @onclick="() => { if (!Busy) OnCancel.InvokeAsync(); }">
+@* Formulaire de création / modification d'une classe *@
 
-    <div class="flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
-         role="dialog" aria-modal="true" aria-labelledby="class-form-title" @onclick:stopPropagation="true">
+<style>
+    .cf-overlay {
+        --f-surface: #ffffff;
+        --f-alt: #fafbfd;
+        --f-hover: #eef3fb;
+        --f-border: #e1e6ef;
+        --f-text: #1b1f27;
+        --f-muted: #6b7488;
+        --f-soft: #9aa2b3;
+        --f-primary: #2f5496;
+        --f-btn: #1f3864;
+        --f-btn-hover: #2a4a85;
+        --f-on-btn: #ffffff;
+        --f-tint: #eef3fb;
+        --f-ko-bg: #fde8e8;
+        --f-ko: #c93b3b;
+        --f-track: #cbd2de;
 
-        <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="flex min-h-0 flex-1 flex-col">
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background: rgba(15, 20, 32, 0.55);
+        backdrop-filter: blur(3px);
+        color-scheme: light;
+    }
+
+    html.dark .cf-overlay,
+    html[data-bs-theme="dark"] .cf-overlay {
+        --f-surface: #161c2b;
+        --f-alt: #121827;
+        --f-hover: #232c42;
+        --f-border: #2a3346;
+        --f-text: #e6eaf2;
+        --f-muted: #9aa6bf;
+        --f-soft: #6f7a93;
+        --f-primary: #8fb0ff;
+        --f-btn: #8fb0ff;
+        --f-btn-hover: #a8c1ff;
+        --f-on-btn: #0f1420;
+        --f-tint: rgba(143, 176, 255, 0.15);
+        --f-ko-bg: rgba(255, 138, 138, 0.12);
+        --f-ko: #ff8a8a;
+        --f-track: #3a4560;
+        color-scheme: dark;
+    }
+
+    @@media (min-width: 640px) {
+        .cf-overlay {
+            align-items: center;
+            padding: 1rem;
+        }
+    }
+
+    .cf-card {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 32rem;
+        max-height: 94vh;
+        overflow: hidden;
+        background: var(--f-surface);
+        color: var(--f-text);
+        border: 1px solid var(--f-border);
+        border-radius: 1rem 1rem 0 0;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    @@media (min-width: 640px) {
+        .cf-card {
+            border-radius: 1rem;
+        }
+    }
+
+    .cf-form {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .cf-head {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--f-border);
+    }
+
+    .cf-head-icon {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 40px;
+        height: 40px;
+        border-radius: 0.75rem;
+        background: var(--f-tint);
+        color: var(--f-primary);
+    }
+
+    .cf-head-text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .cf-title {
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .cf-sub {
+        margin-top: 0.15rem;
+        font-size: 0.75rem;
+        color: var(--f-muted);
+    }
+
+    .cf-close {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        color: var(--f-muted);
+        cursor: pointer;
+    }
+
+    .cf-close:hover:not(:disabled) {
+        background: var(--f-hover);
+        color: var(--f-primary);
+    }
+
+    .cf-close:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .cf-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1.25rem;
+    }
+
+    .cf-grid {
+        display: grid;
+        gap: 1rem;
+    }
+
+    @@media (min-width: 640px) {
+        .cf-grid.cols-2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .cf-grid.cols-12 {
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+        }
+
+        .cf-grid.cols-12>.s5 {
+            grid-column: span 5;
+        }
+
+        .cf-grid.cols-12>.s7 {
+            grid-column: span 7;
+        }
+    }
+
+    .cf-section {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--f-muted);
+    }
+
+    .cf-section::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--f-border);
+    }
+
+    .cf-label {
+        display: block;
+        margin-bottom: 0.375rem;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--f-text);
+    }
+
+    .cf-req {
+        color: var(--f-ko);
+    }
+
+    .cf-err {
+        display: block;
+        margin-top: 0.25rem;
+        font-size: 0.75rem;
+        color: var(--f-ko);
+    }
+
+    .cf-card .cf-input {
+        display: block;
+        width: 100%;
+        height: 40px;
+        padding: 0 0.75rem;
+        background: var(--f-surface);
+        color: var(--f-text);
+        border: 1px solid var(--f-border);
+        border-radius: 0.5rem;
+        font-size: 0.875rem;
+        font-family: inherit;
+        outline: 0;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .cf-card .cf-input::placeholder {
+        color: var(--f-soft);
+    }
+
+    .cf-card .cf-input:focus {
+        border-color: var(--f-primary);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--f-primary) 18%, transparent);
+    }
+
+    .cf-card .cf-input:disabled {
+        background: var(--f-alt);
+        color: var(--f-soft);
+        cursor: not-allowed;
+    }
+
+    .cf-card .cf-input.invalid {
+        border-color: var(--f-ko);
+    }
+
+    .cf-card .cf-input:-webkit-autofill {
+        -webkit-text-fill-color: var(--f-text);
+        box-shadow: 0 0 0 1000px var(--f-surface) inset;
+    }
+
+    .cf-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.75rem 1rem;
+        cursor: pointer;
+        background: var(--f-alt);
+        border: 1px solid var(--f-border);
+        border-radius: 0.75rem;
+    }
+
+    .cf-toggle b {
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .cf-toggle small {
+        display: block;
+        font-size: 0.75rem;
+        color: var(--f-muted);
+    }
+
+    .cf-switch {
+        position: relative;
+        display: inline-block;
+        flex-shrink: 0;
+        width: 44px;
+        height: 24px;
+    }
+
+    .cf-switch input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+        z-index: 1;
+    }
+
+    .cf-track {
+        position: absolute;
+        inset: 0;
+        border-radius: 999px;
+        background: var(--f-track);
+        transition: background 0.15s;
+    }
+
+    .cf-thumb {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        transition: transform 0.15s;
+    }
+
+    .cf-switch input:checked~.cf-track {
+        background: var(--f-btn);
+    }
+
+    .cf-switch input:checked~.cf-thumb {
+        transform: translateX(20px);
+    }
+
+    .cf-switch input:focus-visible~.cf-track {
+        outline: 2px solid var(--f-primary);
+        outline-offset: 2px;
+    }
+
+    .cf-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.625rem;
+        padding: 0.75rem 0.875rem;
+        border-radius: 0.5rem;
+        background: var(--f-ko-bg);
+        color: var(--f-ko);
+        font-size: 13px;
+        line-height: 1.35;
+    }
+
+    .cf-note svg {
+        margin-top: 2px;
+        flex-shrink: 0;
+    }
+
+    .cf-foot {
+        display: flex;
+        flex-direction: column-reverse;
+        gap: 0.5rem;
+        padding: 0.875rem 1.25rem;
+        background: var(--f-alt);
+        border-top: 1px solid var(--f-border);
+    }
+
+    @@media (min-width: 640px) {
+        .cf-foot {
+            flex-direction: row;
+            justify-content: flex-end;
+        }
+    }
+
+    .cf-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.6rem 1.1rem;
+        border-radius: 0.5rem;
+        cursor: pointer;
+        border: 1px solid var(--f-border);
+        background: var(--f-surface);
+        color: var(--f-text);
+        font-size: 0.875rem;
+        font-weight: 600;
+        font-family: inherit;
+    }
+
+    .cf-btn:hover:not(:disabled) {
+        background: var(--f-hover);
+    }
+
+    .cf-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .cf-btn.primary {
+        background: var(--f-btn);
+        border-color: var(--f-btn);
+        color: var(--f-on-btn);
+    }
+
+    .cf-btn.primary:hover:not(:disabled) {
+        background: var(--f-btn-hover);
+        border-color: var(--f-btn-hover);
+    }
+
+    .cf-spinner {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+        border-top-color: currentColor;
+        animation: cf-spin 0.8s linear infinite;
+    }
+
+    @@keyframes cf-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+</style>
+
+<div class="cf-overlay" @onclick="() => { if (!Busy) OnCancel.InvokeAsync(); }">
+    <div class="cf-card" role="dialog" aria-modal="true" aria-labelledby="class-form-title"
+         @onclick:stopPropagation="true">
+
+        <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="cf-form">
             <DataAnnotationsValidator />
 
             @* ---------- En-tête ---------- *@
-            <div class="flex items-center gap-3.5 border-b border-[#e1e6ef] px-5 py-4">
-                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eef3fb] text-[#2f5496]">
+            <div class="cf-head">
+                <span class="cf-head-icon">
                     <Icon Name="@(Form.IsEdit ? "edit" : "graduation")" Size="20" />
                 </span>
-                <div class="min-w-0 flex-1">
-                    <div id="class-form-title" class="text-base font-bold leading-tight text-slate-900">
+                <div class="cf-head-text">
+                    <div id="class-form-title" class="cf-title">
                         @(Form.IsEdit ? "Modifier la classe" : "Nouvelle classe")
                     </div>
-                    <div class="mt-0.5 text-xs text-slate-500">
+                    <div class="cf-sub">
                         @(Form.IsEdit ? "Mettez à jour les informations de la classe." : "Renseignez les informations de la nouvelle classe.")
                     </div>
                 </div>
-                <button type="button" aria-label="Fermer" disabled="@Busy"
-                        class="grid size-8 place-items-center rounded-lg! text-slate-500 transition hover:bg-[#eef3fb] hover:text-[#2f5496] disabled:opacity-50"
+                <button type="button" class="cf-close" aria-label="Fermer" disabled="@Busy"
                         @onclick="() => OnCancel.InvokeAsync()">
                     <Icon Name="x" Size="18" />
                 </button>
             </div>
 
             @* ---------- Corps ---------- *@
-            <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+            <div class="cf-body">
 
-                <div class="@Section">Identification</div>
+                <div class="cf-section">Identification</div>
 
-                <div class="grid gap-4 sm:grid-cols-12">
-                    <div class="sm:col-span-5">
-                        <label for="c-code" class="@Label">Code <span class="text-red-500">*</span></label>
-                        <InputText id="c-code" class="@Input" placeholder="Ex. L2-INFO" autocomplete="off"
+                <div class="cf-grid cols-12">
+                    <div class="s5">
+                        <label for="c-code" class="cf-label">Code <span class="cf-req">*</span></label>
+                        <InputText id="c-code" class="cf-input" placeholder="Ex. L2-INFO" autocomplete="off"
                                    @bind-Value="Form.Code" />
-                        <ValidationMessage For="() => Form.Code" class="@Err" />
+                        <ValidationMessage For="() => Form.Code" class="cf-err" />
                     </div>
-                    <div class="sm:col-span-7">
-                        <label for="c-libelle" class="@Label">Libellé <span class="text-red-500">*</span></label>
-                        <InputText id="c-libelle" class="@Input" placeholder="Ex. Licence 2 Informatique"
+                    <div class="s7">
+                        <label for="c-libelle" class="cf-label">Libellé <span class="cf-req">*</span></label>
+                        <InputText id="c-libelle" class="cf-input" placeholder="Ex. Licence 2 Informatique"
                                    autocomplete="off" @bind-Value="Form.Libelle" />
-                        <ValidationMessage For="() => Form.Libelle" class="@Err" />
+                        <ValidationMessage For="() => Form.Libelle" class="cf-err" />
                     </div>
                 </div>
 
-                <div class="@Section pt-2">Parcours</div>
+                <div class="cf-section" style="padding-top:0.5rem">Parcours</div>
 
-                <div class="grid gap-4 sm:grid-cols-2">
+                <div class="cf-grid cols-2">
                     <div>
-                        <label for="c-niveau" class="@Label">Niveau</label>
-                        <InputText id="c-niveau" class="@Input" placeholder="Ex. Licence 2" autocomplete="off"
+                        <label for="c-niveau" class="cf-label">Niveau</label>
+                        <InputText id="c-niveau" class="cf-input" placeholder="Ex. Licence 2" autocomplete="off"
                                    @bind-Value="Form.Niveau" />
-                        <ValidationMessage For="() => Form.Niveau" class="@Err" />
+                        <ValidationMessage For="() => Form.Niveau" class="cf-err" />
                     </div>
                     <div>
-                        <label for="c-filiere" class="@Label">Filière</label>
-                        <InputText id="c-filiere" class="@Input" placeholder="Ex. Informatique" autocomplete="off"
+                        <label for="c-filiere" class="cf-label">Filière</label>
+                        <InputText id="c-filiere" class="cf-input" placeholder="Ex. Informatique" autocomplete="off"
                                    @bind-Value="Form.Filiere" />
-                        <ValidationMessage For="() => Form.Filiere" class="@Err" />
+                        <ValidationMessage For="() => Form.Filiere" class="cf-err" />
                     </div>
                 </div>
 
                 @if (Form.IsEdit)
                 {
-                    <label for="c-active"
-                           class="flex! cursor-pointer items-center justify-between gap-4 rounded-xl border border-[#e1e6ef] bg-slate-50 px-4 py-3">
+                    <label for="c-active" class="cf-toggle">
                         <span>
-                            <span class="block text-sm font-semibold text-slate-900">Classe active</span>
-                            <span class="block text-xs text-slate-500">Une classe inactive n'est plus proposée lors de la
-                                création d'un étudiant.</span>
-                            </span>
+                            <b>Classe active</b>
+                            <small>Une classe inactive n'est plus proposée lors de la création d'un étudiant.</small>
+                        </span>
+                        <span class="cf-switch">
+                            <InputCheckbox id="c-active" @bind-Value="Form.IsActive" />
+                            <span class="cf-track"></span>
+                            <span class="cf-thumb"></span>
+                        </span>
+                    </label>
+                }
 
-                            <span class="relative inline-flex shrink-0">
-                                <InputCheckbox id="c-active" class="peer sr-only" @bind-Value="Form.IsActive" />
-                                <span
-                                class="h-6 w-11 rounded-full bg-slate-300 transition-colors peer-checked:bg-[#1f3864]"></span>
-                                <span
-                                class="absolute left-0.75 top-0.75 size-4.5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4.5"></span>
-                            </span>
-                        </label>
-                    }
+                @if (!string.IsNullOrWhiteSpace(Error))
+                {
+                    <div class="cf-note" role="alert">
+                        <Icon Name="x-circle" Size="16" />
+                        <span>@Error</span>
+                    </div>
+                }
+            </div>
 
-                    @if (!string.IsNullOrWhiteSpace(Error))
+            @* ---------- Pied ---------- *@
+            <div class="cf-foot">
+                <button type="button" class="cf-btn" disabled="@Busy" @onclick="() => OnCancel.InvokeAsync()">
+                    Annuler
+                </button>
+                <button type="submit" class="cf-btn primary" disabled="@Busy">
+                    @if (Busy)
                     {
-                        <div class="flex items-start gap-2.5 rounded-lg bg-red-50 px-3.5 py-3 text-[13px] leading-snug text-red-700"
-                             role="alert">
-                            <span class="mt-0.5 shrink-0">
-                                <Icon Name="x-circle" Size="16" />
-                            </span>
-                            <span>@Error</span>
-                        </div>
+                        <span class="cf-spinner" aria-hidden="true"></span>
+                        <span>Enregistrement…</span>
                     }
-                </div>
-
-                @* ---------- Pied ---------- *@
-                <div
-                    class="flex flex-col-reverse gap-2 border-t border-[#e1e6ef] bg-slate-50 px-5 py-3.5 sm:flex-row sm:justify-end">
-                    <button type="button" disabled="@Busy" @onclick="() => OnCancel.InvokeAsync()"
-                            class="rounded-lg! border border-[#e1e6ef] bg-white px-4 py-2.5 text-sm! font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60">
-                        Annuler
-                    </button>
-                    <button type="submit" disabled="@Busy"
-                            class="inline-flex items-center justify-center gap-2 rounded-lg! bg-[#1f3864] px-4 py-2.5 text-sm! font-semibold text-white transition hover:bg-[#2a4a85] disabled:cursor-not-allowed disabled:opacity-60">
-                        @if (Busy)
-                        {
-                            <span class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
-                                  aria-hidden="true"></span>
-                            <span>Enregistrement…</span>
-                        }
-                        else
-                        {
-                            <Icon Name="check-circle" Size="16" />
-                            <span>@(Form.IsEdit ? "Enregistrer" : "Créer")</span>
-                        }
-                    </button>
-                </div>
-            </EditForm>
-        </div>
+                    else
+                    {
+                        <Icon Name="check-circle" Size="16" />
+                        <span>@(Form.IsEdit ? "Enregistrer" : "Créer")</span>
+                    }
+                </button>
+            </div>
+        </EditForm>
     </div>
+</div>
 
 @code {
     [Parameter, EditorRequired] public ClassForm Form { get; set; } = default!;
@@ -129,19 +527,6 @@
     [Parameter] public string? Error { get; set; }
     [Parameter] public EventCallback OnSave { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
-
-    // Le "!" force la règle : Bootstrap (hors layer) écrase sinon Tailwind.
-    private const string Section =
-        "flex items-center gap-3 text-[11px] font-bold uppercase leading-none tracking-widest text-slate-500 " +
-        "after:h-px after:flex-1 after:bg-[#e1e6ef]";
-    private const string Label = "mb-1.5 block! text-[13px] font-semibold text-slate-900";
-    private const string Err = "mt-1 block text-xs text-red-600";
-    private const string Input =
-        "h-10 w-full rounded-lg! border border-[#e1e6ef] bg-white px-3 text-sm! text-slate-900 " +
-        "placeholder:text-slate-400 transition outline-none! " +
-        "focus:border-[#2f5496] focus:ring-4 focus:ring-[#2f5496]/15 " +
-        "disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 " +
-        "[&.invalid]:border-red-500";
 
     private Task SubmitAsync() => OnSave.InvokeAsync();
 }

@@ -52,6 +52,6 @@
     [Parameter] public EventCallback OnConfirm { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    // "btn-primary" → bouton bleu foncé, sinon bouton rouge (action destructive)
+    // "btn-primary"  bouton bleu foncé, sinon bouton rouge (action destructive)
     private bool IsPrimary => ConfirmClass.Contains("primary", StringComparison.OrdinalIgnoreCase);
 }
