@@ -1,0 +1,117 @@
+@implements IDisposable
+
+@* Notifications toast : apparaissent en haut à gauche, disparaissent après 5s *@
+<div class="toast-container position-fixed top-0 inset-s-0 p-3" style="z-index: 1080">
+    @foreach (var toast in toasts)
+    {
+        <div class="toast show @(toast.Warning ? "border-warning" : "border-success") mb-2 toast-animate" role="alert"
+             aria-live="assertive" aria-atomic="true"
+             style="min-width: 300px; max-width: 400px; border-left: 4px solid @(toast.Warning ? "#ffc107" : "#198754"); background: white;">
+            <div class="toast-header border-0 bg-light">
+                <span class="me-2" style="font-size: 1.2rem">@(toast.Warning ? "⚠️" : "✅")</span>
+                <strong class="me-auto small">@(toast.Warning ? "Attention" : "Succès")</strong>
+                <small class="text-muted me-2">@toast.Elapsed</small>
+                <button type="button" class="btn-close" @onclick="() => Remove(toast)" aria-label="Fermer"></button>
+            </div>
+            <div class="toast-body small">
+                @toast.Message
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .toast-animate {
+        animation: toastSlideIn 0.3s ease-out;
+    }
+
+    @@keyframes toastSlideIn {
+        from {
+            opacity: 0;
+            transform: translateX(-100%);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+</style>
+
+@code {
+    private List<ToastItem> toasts = [];
+    private readonly List<CancellationTokenSource> timers = [];
+    private const int MaxToasts = 5;
+    private const int AutoHideDelayMs = 5000;
+
+    /// <summary>
+    /// Affiche un toast avec disparition automatique
+    /// </summary>
+    public void Show(string message, bool warning = false)
+    {
+        // Limite le nombre de toasts visibles
+        if (toasts.Count >= MaxToasts)
+        {
+            Remove(toasts.First());
+        }
+
+        var toast = new ToastItem(message, warning);
+        toasts.Add(toast);
+        StateHasChanged();
+
+        // Timer de disparition automatique
+        var cts = new CancellationTokenSource();
+        timers.Add(cts);
+
+        _ = Task.Delay(AutoHideDelayMs, cts.Token).ContinueWith(_ =>
+        {
+            InvokeAsync(() =>
+            {
+                Remove(toast);
+                cts.Dispose();
+                timers.Remove(cts);
+            });
+        }, TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// Supprime un toast manuellement
+    /// </summary>
+    private void Remove(ToastItem toast)
+    {
+        if (toasts.Contains(toast))
+        {
+            toasts.Remove(toast);
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// Nettoie tous les timers quand le composant est détruit
+    /// </summary>
+    public void Dispose()
+    {
+        foreach (var cts in timers)
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+        timers.Clear();
+    }
+
+    private class ToastItem
+    {
+        public string Message { get; }
+        public bool Warning { get; }
+        public DateTime CreatedAt { get; }
+
+        public string Elapsed => $"{Math.Max(0, 5 - (int)(DateTime.UtcNow - CreatedAt).TotalSeconds)}s";
+
+        public ToastItem(string message, bool warning)
+        {
+            Message = message;
+            Warning = warning;
+            CreatedAt = DateTime.UtcNow;
+        }
+    }
+}

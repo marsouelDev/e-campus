@@ -1,0 +1,87 @@
+@* Formulaire de création / modification d'une année académique (e-Académie) *@
+<div class="modal-backdrop fade show"></div>
+<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="d-flex flex-column overflow-hidden">
+                <DataAnnotationsValidator />
+
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        @(Form.IsEdit ? "Modifier l'année académique" : "Nouvelle année académique")
+                    </h5>
+                    <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => OnCancel.InvokeAsync()"
+                            disabled="@Busy"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="a-libelle" class="form-label">
+                            Libellé <span class="text-danger">*</span>
+                        </label>
+                        <InputText id="a-libelle" class="form-control" placeholder="Ex. 2026-2027" autocomplete="off"
+                                   @bind-Value="Form.Libelle" />
+                        <ValidationMessage For="() => Form.Libelle" class="text-danger small" />
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="a-debut" class="form-label">
+                                Date de début <span class="text-danger">*</span>
+                            </label>
+                            <InputDate TValue="DateOnly?" id="a-debut" class="form-control"
+                                       @bind-Value="Form.DateDebut" />
+                            <ValidationMessage For="() => Form.DateDebut" class="text-danger small" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="a-fin" class="form-label">
+                                Date de fin <span class="text-danger">*</span>
+                            </label>
+                            <InputDate TValue="DateOnly?" id="a-fin" class="form-control"
+                                       @bind-Value="Form.DateFin" />
+                            <ValidationMessage For="() => Form.DateFin" class="text-danger small" />
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info py-2 small mt-3 mb-0" role="note">
+                        Une seule année peut être <b>active</b> à la fois. Une année <b>clôturée</b> devient
+                        en lecture seule.
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(Error))
+                    {
+                        <div class="alert alert-danger py-2 mt-3 mb-0" role="alert">@Error</div>
+                    }
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync()"
+                            disabled="@Busy">
+                        Annuler
+                    </button>
+                    <button type="submit" class="btn btn-primary" disabled="@Busy">
+                        @if (Busy)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            <span>Enregistrement…</span>
+                        }
+                        else
+                        {
+                            @(Form.IsEdit ? "Enregistrer" : "Créer")
+                        }
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public AnneeForm Form { get; set; } = default!;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private Task SubmitAsync() => OnSave.InvokeAsync();
+}

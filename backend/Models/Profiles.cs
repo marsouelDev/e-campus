@@ -12,6 +12,9 @@ public class StudentProfile
 
     public DateOnly? BirthDate { get; set; }
 
+    public int? ClasseId { get; set; }
+    public Classe? Classe { get; set; }
+
     [MaxLength(100)]
     public string? ClassName { get; set; }
 
@@ -28,6 +31,13 @@ public class TeacherProfile
 
     [MaxLength(150)]
     public string? Speciality { get; set; }
+
+    // --- e-Académie (SP-05, additif) : statut permanent ou vacataire ---
+    [MaxLength(30)]
+    public string? Statut { get; set; }
+
+    public List<Affectation> Affectations { get; set; } = [];
+    public List<Indisponibilite> Indisponibilites { get; set; } = [];
 }
 
 public class AcademicManagerProfile

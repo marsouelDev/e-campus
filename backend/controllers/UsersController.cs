@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Backend.Data;
 using Backend.Models;
+using Backend.Models.DTOs;
 using Backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,20 +15,19 @@ namespace Backend.Controllers;
 public class UsersController(
     ApplicationDbContext db,
     IConfiguration config,
-    EmailService mailer) : ControllerBase
+    EmailService mailer,
+    UserImportService importService) : ControllerBase
 {
-    // Un Responsable ne peut pas gérer les Admin ni les autres Responsables
     private bool CanManage(string targetRole) =>
         !Roles.AdminOnly.Contains(targetRole) || User.IsInRole(Roles.Admin);
 
     private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    // MODIFIÉ : erreur claire si la clé manque (au lieu d'une NullReferenceException)
     private string DefaultPassword =>
         config["DefaultUserPassword"] is { Length: > 0 } pwd
             ? pwd
             : throw new InvalidOperationException(
-                "DefaultUserPassword est manquante (docker-compose, .env ou user-secrets).");
+                "DefaultUserPassword est manquante.");
 
     private string DefaultPasswordHash() => BCrypt.Net.BCrypt.HashPassword(DefaultPassword);
 
@@ -39,7 +39,6 @@ public class UsersController(
         $"{prefix}{DateTime.UtcNow.Year}{userId:D4}";
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
-
 
     [HttpGet("all")]
     public async Task<ActionResult<IEnumerable<UserResponse>>> GetAll([FromQuery] string? role)
@@ -59,9 +58,8 @@ public class UsersController(
         return user is null ? NotFound() : Ok(UserResponse.From(user));
     }
 
-
     [HttpPost("create")]
-    public async Task<ActionResult<UserResponse>> Create(CreateUserRequest req)
+    public async Task<ActionResult<object>> Create(CreateUserRequest req)
     {
         if (!Roles.All.Contains(req.Role))
             return BadRequest(new { message = "Rôle invalide." });
@@ -89,17 +87,28 @@ public class UsersController(
             MustChangePassword = true
         };
         db.Users.Add(user);
-        await db.SaveChangesAsync();   // pour obtenir user.Id
+        await db.SaveChangesAsync();
 
         switch (req.Role)
         {
             case Roles.Etudiant:
+                if (req.ClasseId.HasValue)
+                {
+                    var classeExiste = await db.Classes.AnyAsync(c => c.Id == req.ClasseId && c.IsActive);
+                    if (!classeExiste)
+                    {
+                        await tx.RollbackAsync();
+                        return BadRequest(new { message = "La classe sélectionnée est invalide ou inactive." });
+                    }
+                }
+
                 db.StudentProfiles.Add(new StudentProfile
                 {
                     UserId = user.Id,
                     Matricule = NewMatricule("ETU", user.Id),
                     BirthDate = req.BirthDate,
-                    ClassName = Clean(req.ClassName)
+                    ClasseId = req.ClasseId,
+                    ClassName = null
                 });
                 foreach (var pid in parentIds)
                     db.ParentStudents.Add(new ParentStudent { ParentUserId = pid, StudentUserId = user.Id });
@@ -135,14 +144,18 @@ public class UsersController(
         await db.SaveChangesAsync();
         await tx.CommitAsync();
 
-        // Email après validation : s'il échoue, le compte existe quand même
-        var sent = await mailer.SendWelcomeAsync(user.Email, user.FullName, DefaultPassword);
-        Response.Headers["X-Email-Sent"] = sent ? "true" : "false";
+        // ATTENDRE le résultat de l'envoi d'email
+        var emailSent = await mailer.SendWelcomeAsync(user.Email, user.FullName, DefaultPassword);
 
         var created = await db.Users.WithProfiles().FirstAsync(u => u.Id == user.Id);
-        return CreatedAtAction(nameof(GetOne), new { id = user.Id }, UserResponse.From(created));
-    }
 
+        // Retourner l'utilisateur + le statut de l'email
+        return CreatedAtAction(nameof(GetOne), new { id = user.Id }, new
+        {
+            user = UserResponse.From(created),
+            emailSent
+        });
+    }
 
     [HttpPut("update/{id:int}")]
     public async Task<IActionResult> Update(int id, UpdateUserRequest req)
@@ -155,7 +168,6 @@ public class UsersController(
         if (id == CurrentUserId && !isActive)
             return BadRequest(new { message = "Tu ne peux pas désactiver ton propre compte." });
 
-        // Validation des parents AVANT toute modification
         List<int>? wantedParents = null;
         if (user.Role == Roles.Etudiant && req.ParentIds is not null)
         {
@@ -173,7 +185,7 @@ public class UsersController(
             case Roles.Etudiant:
                 var student = user.StudentProfile!;
                 student.BirthDate = req.BirthDate;
-                student.ClassName = Clean(req.ClassName);
+                student.ClasseId = req.ClasseId;
 
                 if (wantedParents is not null)
                 {
@@ -204,7 +216,6 @@ public class UsersController(
         return Ok(UserResponse.From(updated));
     }
 
-
     [HttpDelete("delete/{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -220,7 +231,6 @@ public class UsersController(
         return NoContent();
     }
 
-
     [HttpPost("{id:int}/reset-password")]
     public async Task<IActionResult> ResetPassword(int id)
     {
@@ -232,8 +242,36 @@ public class UsersController(
         user.MustChangePassword = true;
         await db.SaveChangesAsync();
 
-        //  le résultat de l'envoi est renvoyé (avant : NoContent, l'échec était invisible)
-        var sent = await mailer.SendResetAsync(user.Email, user.FullName, DefaultPassword);
-        return Ok(new { emailSent = sent });
+        var emailSent = await mailer.SendResetAsync(user.Email, user.FullName, DefaultPassword);
+
+        return Ok(new { emailSent });
+    }
+
+    [HttpPost("import")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [RequestSizeLimit(5 * 1024 * 1024)]
+    public async Task<ActionResult<ImportResult>> Import(IFormFile file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { message = "Aucun fichier fourni." });
+
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (ext != ".xlsx")
+            return BadRequest(new { message = "Format non supporté. Utilisez un fichier .xlsx" });
+
+        try
+        {
+            using var stream = file.OpenReadStream();
+            var result = await importService.ImportAsync(stream, file.FileName, ct);
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { message = "Erreur lors de l'import.", detail = ex.Message });
+        }
     }
 }

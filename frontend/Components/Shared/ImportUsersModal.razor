@@ -1,0 +1,643 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@inject UserService UserApi
+@inject ToastService Toast
+
+<style>
+    .imp-overlay {
+        --i-surface: var(--c-surface, #ffffff);
+        --i-alt: var(--c-surface-alt, #fafbfd);
+        --i-hover: var(--c-hover, #eef3fb);
+        --i-border: var(--c-border, #e1e6ef);
+        --i-text: var(--c-text, #1b1f27);
+        --i-muted: var(--c-muted, #6b7488);
+        --i-soft: var(--c-muted-soft, #9aa2b3);
+        --i-primary: var(--c-primary, #2f5496);
+        --i-on-primary: #ffffff;
+        --i-tint: #eef3fb;
+        --i-ok-bg: #e3f6ec;
+        --i-ok: #1f8f5f;
+        --i-ko-bg: #fde8e8;
+        --i-ko: #c93b3b;
+
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background: rgba(15, 20, 32, 0.55);
+        backdrop-filter: blur(3px);
+    }
+
+    :root.dark .imp-overlay {
+        --i-surface: var(--c-surface, #161c2b);
+        --i-alt: var(--c-surface-alt, #151b2b);
+        --i-hover: var(--c-hover, #232c42);
+        --i-border: var(--c-border, #2a3346);
+        --i-text: var(--c-text, #e6eaf2);
+        --i-muted: var(--c-muted, #9aa6bf);
+        --i-soft: var(--c-muted-soft, #6f7a93);
+        --i-primary: var(--c-primary, #8fb0ff);
+        --i-on-primary: #0f1420;
+        --i-tint: rgba(143, 176, 255, 0.15);
+        --i-ok-bg: rgba(62, 207, 142, 0.15);
+        --i-ok: #3ecf8e;
+        --i-ko-bg: rgba(255, 138, 138, 0.15);
+        --i-ko: #ff8a8a;
+    }
+
+    @@media (min-width: 640px) {
+        .imp-overlay {
+            align-items: center;
+            padding: 1rem;
+        }
+    }
+
+    .imp-card {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 40rem;
+        max-height: 92vh;
+        overflow: hidden;
+        background: var(--i-surface);
+        color: var(--i-text);
+        border: 1px solid var(--i-border);
+        border-radius: 1rem 1rem 0 0;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    @@media (min-width: 640px) {
+        .imp-card {
+            border-radius: 1rem;
+        }
+    }
+
+    .imp-head {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--i-border);
+    }
+
+    .imp-head-icon {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 40px;
+        height: 40px;
+        border-radius: 0.75rem;
+        background: var(--i-tint);
+        color: var(--i-primary);
+    }
+
+    .imp-head-text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .imp-title {
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .imp-sub {
+        margin-top: 0.15rem;
+        font-size: 0.75rem;
+        color: var(--i-muted);
+    }
+
+    .imp-close {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        color: var(--i-muted);
+        cursor: pointer;
+    }
+
+    .imp-close:hover:not(:disabled) {
+        background: var(--i-hover);
+        color: var(--i-text);
+    }
+
+    .imp-close:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    .imp-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1.25rem;
+    }
+
+    .imp-drop {
+        position: relative;
+        text-align: center;
+        padding: 2rem 1rem;
+        background: var(--i-alt);
+        border: 2px dashed var(--i-border);
+        border-radius: 0.9rem;
+        transition: border-color 0.15s, background 0.15s;
+    }
+
+    .imp-drop:hover,
+    .imp-drop:focus-within,
+    .imp-drop.is-over {
+        border-color: var(--i-primary);
+        background: var(--i-tint);
+    }
+
+    .imp-drop input[type=file] {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .imp-drop-icon {
+        display: inline-grid;
+        place-items: center;
+        width: 52px;
+        height: 52px;
+        margin-bottom: 0.75rem;
+        border-radius: 50%;
+        background: var(--i-tint);
+        color: var(--i-primary);
+    }
+
+    .imp-drop-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+
+    .imp-drop-title span {
+        color: var(--i-primary);
+        text-decoration: underline;
+    }
+
+    .imp-drop-hint {
+        margin-top: 0.4rem;
+        font-size: 0.75rem;
+        color: var(--i-muted);
+    }
+
+    .imp-info {
+        padding: 1rem;
+        background: var(--i-alt);
+        border: 1px solid var(--i-border);
+        border-radius: 0.75rem;
+    }
+
+    .imp-info-title {
+        margin-bottom: 0.6rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+    }
+
+    .imp-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .imp-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.25rem 0.6rem;
+        background: var(--i-surface);
+        color: var(--i-text);
+        border: 1px solid var(--i-border);
+        border-radius: 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .imp-chip small {
+        font-size: 0.7rem;
+        font-weight: 500;
+        color: var(--i-soft);
+    }
+
+    .imp-chip.req {
+        background: var(--i-tint);
+        color: var(--i-primary);
+        border-color: transparent;
+    }
+
+    .imp-note {
+        margin-top: 0.75rem;
+        font-size: 0.75rem;
+        color: var(--i-muted);
+    }
+
+    .imp-legend {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-top: 0.5rem;
+        font-size: 0.7rem;
+        color: var(--i-soft);
+    }
+
+    .imp-legend i {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        background: var(--i-primary);
+    }
+
+    .imp-loading {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 2.5rem 1rem;
+        text-align: center;
+    }
+
+    .imp-loading b {
+        font-size: 0.95rem;
+    }
+
+    .imp-loading span.t {
+        font-size: 0.8rem;
+        color: var(--i-muted);
+    }
+
+    .imp-file {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding: 0.2rem 0.6rem;
+        border-radius: 0.4rem;
+        background: var(--i-alt);
+        color: var(--i-muted);
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .imp-spinner {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 3px solid var(--i-border);
+        border-top-color: var(--i-primary);
+        animation: imp-spin 0.8s linear infinite;
+    }
+
+    @@keyframes imp-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .imp-stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.75rem;
+    }
+
+    .imp-stat {
+        padding: 0.8rem;
+        text-align: center;
+        border-radius: 0.75rem;
+        background: var(--i-alt);
+        border: 1px solid var(--i-border);
+    }
+
+    .imp-stat.ok {
+        background: var(--i-ok-bg);
+        color: var(--i-ok);
+        border-color: transparent;
+    }
+
+    .imp-stat.ko {
+        background: var(--i-ko-bg);
+        color: var(--i-ko);
+        border-color: transparent;
+    }
+
+    .imp-stat b {
+        display: block;
+        font-size: 1.6rem;
+        line-height: 1.1;
+    }
+
+    .imp-stat span {
+        display: block;
+        margin-top: 0.2rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        opacity: 0.9;
+    }
+
+    .imp-notice {
+        padding: 0.75rem 1rem;
+        border-radius: 0.75rem;
+        background: var(--i-ok-bg);
+        color: var(--i-ok);
+        font-size: 0.85rem;
+    }
+
+    .imp-err-title {
+        margin-bottom: 0.5rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--i-ko);
+    }
+
+    .imp-errs {
+        max-height: 15rem;
+        overflow-y: auto;
+        padding: 0.25rem 0.75rem;
+        border-radius: 0.75rem;
+        background: var(--i-ko-bg);
+    }
+
+    .imp-err {
+        padding: 0.6rem 0;
+        border-bottom: 1px solid var(--i-border);
+    }
+
+    .imp-err:last-child {
+        border-bottom: 0;
+    }
+
+    .imp-err b {
+        display: block;
+        font-size: 0.75rem;
+    }
+
+    .imp-err span {
+        display: block;
+        margin-top: 0.15rem;
+        font-size: 0.75rem;
+        color: var(--i-ko);
+    }
+
+    .imp-foot {
+        display: flex;
+        flex-direction: column-reverse;
+        gap: 0.5rem;
+        padding: 0.875rem 1.25rem;
+        background: var(--i-alt);
+        border-top: 1px solid var(--i-border);
+    }
+
+    @@media (min-width: 640px) {
+        .imp-foot {
+            flex-direction: row;
+            justify-content: flex-end;
+        }
+    }
+
+    .imp-btn {
+        padding: 0.55rem 1.1rem;
+        border-radius: 0.6rem;
+        border: 1px solid var(--i-border);
+        background: var(--i-surface);
+        color: var(--i-text);
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .imp-btn:hover:not(:disabled) {
+        background: var(--i-hover);
+    }
+
+    .imp-btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    .imp-btn.primary {
+        background: var(--i-primary);
+        border-color: var(--i-primary);
+        color: var(--i-on-primary);
+    }
+
+    .imp-btn.primary:hover {
+        filter: brightness(1.1);
+        background: var(--i-primary);
+    }
+</style>
+
+<div class="imp-overlay" @onclick="HandleCancel" @onkeydown="OnKeyDown" tabindex="-1">
+    <div class="imp-card" role="dialog" aria-modal="true" aria-labelledby="import-title"
+         @onclick:stopPropagation="true">
+
+        <div class="imp-head">
+            <span class="imp-head-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6M8 13h8M8 17h8M12 11v8" />
+                </svg>
+            </span>
+            <div class="imp-head-text">
+                <div id="import-title" class="imp-title">Importer des utilisateurs</div>
+                <div class="imp-sub">Depuis un fichier Excel (.xlsx)</div>
+            </div>
+            <button type="button" class="imp-close" disabled="@busy" aria-label="Fermer" @onclick="HandleCancel">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"
+                     stroke-linecap="round" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="imp-body">
+            @if (busy)
+            {
+                <div class="imp-loading" role="status">
+                    <span class="imp-spinner"></span>
+                    <b>Import en cours…</b>
+                    @if (fileName is not null)
+                    {
+                        <span class="imp-file">@fileName</span>
+                    }
+                    <span class="t">Création des comptes et envoi des emails. Merci de patienter.</span>
+                </div>
+            }
+            else if (result is null)
+            {
+                <div class="imp-drop @(dragging ? "is-over" : "")" @ondragenter="() => dragging = true"
+                     @ondragleave="() => dragging = false" @ondrop="() => dragging = false">
+
+                    <InputFile OnChange="OnFileSelected" accept=".xlsx" title="Choisir un fichier Excel" />
+
+                    <span class="imp-drop-icon">
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <path d="M17 8l-5-5-5 5M12 3v12" />
+                        </svg>
+                    </span>
+                    <div class="imp-drop-title">Glissez votre fichier ici ou <span>parcourez</span></div>
+                    <div class="imp-drop-hint">Format .xlsx uniquement · 5 Mo max · 500 lignes max</div>
+                </div>
+
+                <div class="imp-info">
+                    <div class="imp-info-title">Colonnes attendues</div>
+                    <div class="imp-chips">
+                        @foreach (var c in RequiredColumns)
+                        {
+                            <span class="imp-chip req">@c</span>
+                        }
+                        @foreach (var (name, role) in OptionalColumns)
+                        {
+                            <span class="imp-chip">
+                                @name
+                                @if (role is not null)
+                                {
+                                    <small>@role</small>
+                                }
+                            </span>
+                        }
+                    </div>
+                    <div class="imp-note">
+                        <b>Rôles acceptés :</b> Admin, ResponsableAcademique, Enseignant, Etudiant, Parent
+                    </div>
+                    <div class="imp-legend"><i></i> Colonne obligatoire</div>
+                </div>
+            }
+            else
+            {
+                <div class="imp-stats">
+                    <div class="imp-stat"><b>@result.Total</b><span>Total</span></div>
+                    <div class="imp-stat ok"><b>@result.Created</b><span>Créés</span></div>
+                    <div class="imp-stat ko"><b>@result.Skipped</b><span>Ignorés</span></div>
+                </div>
+
+                @if (result.Created > 0)
+                {
+                    <div class="imp-notice">
+                        @result.Created utilisateur(s) créé(s) avec succès. Un email de bienvenue leur a été envoyé.
+                    </div>
+                }
+
+                @if (result.Errors.Count > 0)
+                {
+                    <div>
+                        <div class="imp-err-title">@result.Errors.Count erreur(s)</div>
+                        <div class="imp-errs">
+                            @foreach (var err in result.Errors)
+                            {
+                                <div class="imp-err">
+                                    <b>Ligne @err.Row · @err.FullName (@err.Email)</b>
+                                    <span>@err.Message</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="imp-foot">
+            @if (result is null)
+            {
+                <button type="button" class="imp-btn" disabled="@busy" @onclick="HandleCancel">Annuler</button>
+            }
+            else
+            {
+                <button type="button" class="imp-btn" @onclick="ResetImport">Importer un autre fichier</button>
+                <button type="button" class="imp-btn primary" @onclick="HandleCancel">Terminer</button>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private const long MaxSize = 5 * 1024 * 1024;
+
+    private static readonly string[] RequiredColumns = ["FullName", "Email", "Role"];
+
+    private static readonly (string Name, string? Role)[] OptionalColumns =
+    [
+        ("Phone", null),
+        ("BirthDate", "Étudiant"),
+        ("ClasseLibelle", "Étudiant"),
+        ("Speciality", "Enseignant"),
+        ("Department", "Responsable"),
+        ("Profession", "Parent"),
+        ("Address", "Parent"),
+    ];
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback OnImported { get; set; }
+
+    private ImportResult? result;
+    private bool busy;
+    private bool dragging;
+    private string? fileName;
+
+    private async Task HandleCancel()
+    {
+        if (!busy) await OnCancel.InvokeAsync();
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") await HandleCancel();
+    }
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        dragging = false;
+
+        var file = e.File;
+        if (file is null) return;
+
+        if (!Path.GetExtension(file.Name).Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            Toast.Warning("Format non supporté. Utilisez un fichier .xlsx.");
+            return;
+        }
+
+        if (file.Size > MaxSize)
+        {
+            Toast.Warning("Fichier trop volumineux (5 Mo maximum).");
+            return;
+        }
+
+        fileName = file.Name;
+        busy = true;
+        try
+        {
+            result = await UserApi.ImportAsync(file);
+            await OnImported.InvokeAsync(); // le parent recharge la liste, le modal reste ouvert
+        }
+        catch (ApiException ex)
+        {
+            Toast.Warning(ex.Message);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void ResetImport()
+    {
+        result = null;
+        fileName = null;
+    }
+}

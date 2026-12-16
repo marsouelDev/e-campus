@@ -12,7 +12,7 @@ public class Ciblage
     public TypeCible Type { get; set; }
 
     [Required, MaxLength(64)]
-    public string CibleId { get; set; } = string.Empty;  // Id e-Académie ou code rôle
+    public string CibleId { get; set; } = string.Empty;
 
     [MaxLength(150)]
     public string? Libelle { get; set; }

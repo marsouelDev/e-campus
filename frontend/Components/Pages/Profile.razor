@@ -1,0 +1,640 @@
+@page "/profile"
+@inject UserService UserApi
+@inject AuthSession Session
+@inject ToastService Toast
+
+<PageTitle>Mon Profil · e-Campus</PageTitle>
+
+<style>
+    .pf-page {
+        --p-surface: #ffffff;
+        --p-alt: #fafbfd;
+        --p-hover: #eef3fb;
+        --p-border: #e1e6ef;
+        --p-text: #1b1f27;
+        --p-muted: #6b7488;
+        --p-soft: #9aa2b3;
+        --p-primary: #2f5496;
+        --p-tint: #eef3fb;
+        --p-btn: #1f3864;
+        --p-btn-hover: #2a4a85;
+        --p-on-btn: #ffffff;
+        --p-banner-a: #1f3864;
+        --p-banner-b: #2f5496;
+        --p-ok-bg: #e3f6ec;
+        --p-ok: #1f8f5f;
+        --p-ko-bg: #fde8e8;
+        --p-ko: #c93b3b;
+        --p-warn-bg: #fff4d9;
+        --p-warn: #a86a00;
+        --p-info-bg: #eef3fb;
+        --p-info: #1e4fa3;
+        --r-admin-bg: #fee2e2;
+        --r-admin: #b91c1c;
+        --r-resp-bg: #f3e8ff;
+        --r-resp: #7e22ce;
+        --r-ens-bg: #dbeafe;
+        --r-ens: #1d4ed8;
+        --r-etu-bg: #dcfce7;
+        --r-etu: #15803d;
+        --r-par-bg: #fef3c7;
+        --r-par: #b45309;
+        color: var(--p-text);
+    }
+
+    html.dark .pf-page,
+    html[data-bs-theme="dark"] .pf-page {
+        --p-surface: #161c2b;
+        --p-alt: #121827;
+        --p-hover: #232c42;
+        --p-border: #2a3346;
+        --p-text: #e6eaf2;
+        --p-muted: #9aa6bf;
+        --p-soft: #6f7a93;
+        --p-primary: #8fb0ff;
+        --p-tint: rgba(143, 176, 255, 0.15);
+        --p-btn: #8fb0ff;
+        --p-btn-hover: #a8c1ff;
+        --p-on-btn: #0f1420;
+        --p-banner-a: #16233f;
+        --p-banner-b: #2a4a85;
+        --p-ok-bg: rgba(62, 207, 142, 0.15);
+        --p-ok: #3ecf8e;
+        --p-ko-bg: rgba(255, 138, 138, 0.15);
+        --p-ko: #ff8a8a;
+        --p-warn-bg: rgba(251, 191, 36, 0.15);
+        --p-warn: #fbbf24;
+        --p-info-bg: rgba(143, 176, 255, 0.15);
+        --p-info: #8fb0ff;
+        --r-admin-bg: rgba(248, 113, 113, 0.18);
+        --r-admin: #fca5a5;
+        --r-resp-bg: rgba(192, 132, 252, 0.18);
+        --r-resp: #d8b4fe;
+        --r-ens-bg: rgba(96, 165, 250, 0.18);
+        --r-ens: #93c5fd;
+        --r-etu-bg: rgba(74, 222, 128, 0.16);
+        --r-etu: #86efac;
+        --r-par-bg: rgba(251, 191, 36, 0.16);
+        --r-par: #fcd34d;
+    }
+
+    .pf-center {
+        display: flex;
+        height: 16rem;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .pf-spinner {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 3px solid var(--p-border);
+        border-top-color: var(--p-primary);
+        animation: pf-spin 0.8s linear infinite;
+    }
+
+    @@keyframes pf-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .pf-error {
+        padding: 1.5rem;
+        text-align: center;
+        border-radius: 0.75rem;
+        background: var(--p-ko-bg);
+        color: var(--p-ko);
+    }
+
+    .pf-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .pf-title {
+        margin: 0;
+        font-size: 1.4rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .pf-subtitle {
+        margin: 0.25rem 0 0;
+        font-size: 0.875rem;
+        color: var(--p-muted);
+    }
+
+    .pf-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.6rem 1rem;
+        border: 0;
+        border-radius: 0.6rem;
+        cursor: pointer;
+        background: var(--p-btn);
+        color: var(--p-on-btn);
+        font-size: 0.875rem;
+        font-weight: 600;
+        font-family: inherit;
+    }
+
+    .pf-btn:hover {
+        background: var(--p-btn-hover);
+    }
+
+    @@media (max-width: 575.98px) {
+        .pf-btn {
+            width: 100%;
+        }
+    }
+
+    .pf-grid {
+        display: grid;
+        gap: 1.25rem;
+    }
+
+    @@media (min-width: 992px) {
+        .pf-grid {
+            grid-template-columns: 340px minmax(0, 1fr);
+            align-items: start;
+        }
+    }
+
+    .pf-col {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        min-width: 0;
+    }
+
+    .pf-card {
+        background: var(--p-surface);
+        border: 1px solid var(--p-border);
+        border-radius: 0.9rem;
+        box-shadow: 0 1px 3px rgba(31, 56, 100, 0.06);
+        overflow: hidden;
+    }
+
+    .pf-card-body {
+        padding: 1.25rem;
+    }
+
+    .pf-banner {
+        height: 84px;
+        background: linear-gradient(135deg, var(--p-banner-a), var(--p-banner-b));
+    }
+
+    .pf-identity {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 0 1.25rem 1.25rem;
+    }
+
+    .pf-avatar {
+        display: grid;
+        place-items: center;
+        width: 96px;
+        height: 96px;
+        margin-top: -48px;
+        border-radius: 50%;
+        background: var(--p-tint);
+        color: var(--p-primary);
+        border: 4px solid var(--p-surface);
+        font-size: 1.9rem;
+        font-weight: 700;
+    }
+
+    .pf-name {
+        margin: 0.8rem 0 0;
+        font-size: 1.2rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .pf-role {
+        display: inline-block;
+        margin-top: 0.5rem;
+        padding: 0.2rem 0.8rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        background: var(--p-alt);
+        color: var(--p-text);
+    }
+
+    .pf-role.admin {
+        background: var(--r-admin-bg);
+        color: var(--r-admin);
+    }
+
+    .pf-role.responsable {
+        background: var(--r-resp-bg);
+        color: var(--r-resp);
+    }
+
+    .pf-role.enseignant {
+        background: var(--r-ens-bg);
+        color: var(--r-ens);
+    }
+
+    .pf-role.etudiant {
+        background: var(--r-etu-bg);
+        color: var(--r-etu);
+    }
+
+    .pf-role.parent {
+        background: var(--r-par-bg);
+        color: var(--r-par);
+    }
+
+    .pf-matricule {
+        width: 100%;
+        margin-top: 1rem;
+        padding: 0.7rem;
+        text-align: center;
+        background: var(--p-alt);
+        border: 1px solid var(--p-border);
+        border-radius: 0.6rem;
+    }
+
+    .pf-matricule small {
+        display: block;
+        font-size: 0.7rem;
+        color: var(--p-muted);
+    }
+
+    .pf-matricule b {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.9rem;
+    }
+
+    .pf-lines {
+        width: 100%;
+        margin-top: 1.1rem;
+        padding-top: 1.1rem;
+        border-top: 1px solid var(--p-border);
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+        text-align: left;
+    }
+
+    .pf-line {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        font-size: 0.85rem;
+        color: var(--p-muted);
+        min-width: 0;
+    }
+
+    .pf-line svg {
+        flex-shrink: 0;
+        color: var(--p-soft);
+    }
+
+    .pf-line span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .pf-line.ok {
+        color: var(--p-ok);
+    }
+
+    .pf-line.ok svg {
+        color: var(--p-ok);
+    }
+
+    .pf-line.ko {
+        color: var(--p-ko);
+    }
+
+    .pf-line.ko svg {
+        color: var(--p-ko);
+    }
+
+    .pf-card-title {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        margin: 0 0 1rem;
+        font-size: 1rem;
+        font-weight: 700;
+    }
+
+    .pf-card-title svg {
+        color: var(--p-primary);
+    }
+
+    .pf-fields {
+        display: grid;
+        gap: 0.75rem;
+    }
+
+    @@media (min-width: 640px) {
+        .pf-fields {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .pf-field {
+        padding: 0.8rem 0.9rem;
+        background: var(--p-alt);
+        border: 1px solid var(--p-border);
+        border-radius: 0.6rem;
+    }
+
+    .pf-field.wide {
+        grid-column: 1 / -1;
+    }
+
+    .pf-field small {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 500;
+        color: var(--p-muted);
+    }
+
+    .pf-field b {
+        display: block;
+        margin-top: 0.25rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .pf-note {
+        grid-column: 1 / -1;
+        padding: 0.9rem 1rem;
+        border-radius: 0.6rem;
+        background: var(--p-info-bg);
+        color: var(--p-info);
+        font-size: 0.85rem;
+        font-style: italic;
+    }
+
+    .pf-status {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.8rem;
+        padding: 1rem;
+        border-radius: 0.7rem;
+        font-size: 0.85rem;
+    }
+
+    .pf-status svg {
+        flex-shrink: 0;
+        margin-top: 1px;
+    }
+
+    .pf-status b {
+        display: block;
+        font-weight: 700;
+    }
+
+    .pf-status p {
+        margin: 0.25rem 0 0;
+        line-height: 1.4;
+    }
+
+    .pf-status.warn {
+        background: var(--p-warn-bg);
+        color: var(--p-warn);
+    }
+
+    .pf-status.ok {
+        background: var(--p-ok-bg);
+        color: var(--p-ok);
+    }
+</style>
+
+<div class="pf-page">
+    @if (loading)
+    {
+        <div class="pf-center" role="status" aria-label="Chargement">
+            <div class="pf-spinner"></div>
+        </div>
+    }
+    else if (user is null)
+    {
+        <div class="pf-error">Impossible de charger vos informations. Veuillez vous reconnecter.</div>
+    }
+    else
+    {
+        @* ---------- En-tête ---------- *@
+        <div class="pf-head">
+            <div>
+                <h1 class="pf-title">Mon Profil</h1>
+                <p class="pf-subtitle">Consultez vos informations personnelles.</p>
+            </div>
+            <button type="button" class="pf-btn" @onclick="() => showPasswordModal = true">
+                <Icon Name="key" Size="16" />
+                Changer le mot de passe
+            </button>
+        </div>
+
+        <div class="pf-grid">
+
+            @* ---------- Carte identité ---------- *@
+            <div class="pf-card">
+                <div class="pf-banner"></div>
+                <div class="pf-identity">
+                    <div class="pf-avatar">@GetInitials(user.FullName)</div>
+                    <h2 class="pf-name">@user.FullName</h2>
+                    <span class="pf-role @RoleClass(user.Role)">@Roles.Label(user.Role)</span>
+
+                    @if (!string.IsNullOrEmpty(user.Matricule))
+                    {
+                        <div class="pf-matricule">
+                            <small>Matricule</small>
+                            <b>@user.Matricule</b>
+                        </div>
+                    }
+
+                    <div class="pf-lines">
+                        <div class="pf-line">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="5" width="18" height="14" rx="2" />
+                                <path d="M3 7l9 6 9-6" />
+                            </svg>
+                            <span>@user.Email</span>
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(user.Phone))
+                        {
+                            <div class="pf-line">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path
+                                    d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />
+                                </svg>
+                                <span>@user.Phone</span>
+                            </div>
+                        }
+
+                        <div class="pf-line @(user.IsActive ? "ok" : "ko")">
+                            <Icon Name="@(user.IsActive ? "check-circle" : "x-circle")" Size="18" />
+                            <span>Compte @(user.IsActive ? "actif" : "désactivé")</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* ---------- Colonne de droite ---------- *@
+            <div class="pf-col">
+
+                <div class="pf-card">
+                    <div class="pf-card-body">
+                        <h3 class="pf-card-title">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="7" width="18" height="13" rx="2" />
+                                <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18" />
+                            </svg>
+                            Informations @(user.Role == Roles.Etudiant ? "académiques" : "professionnelles")
+                        </h3>
+
+                        <div class="pf-fields">
+                            @if (user.Role == Roles.Etudiant)
+                            {
+                                <div class="pf-field">
+                                    <small>Date de naissance</small>
+                                    <b>@(user.BirthDate ?? "Non renseignée")</b>
+                                </div>
+                                <div class="pf-field">
+                                    <small>Classe actuelle</small>
+                                    <b>@(user.ClasseLibelle ?? "Non affecté")</b>
+                                </div>
+                            }
+                            else if (user.Role == Roles.Enseignant)
+                            {
+                                <div class="pf-field wide">
+                                    <small>Spécialité / Matière</small>
+                                    <b>@(user.Speciality ?? "Non renseignée")</b>
+                                </div>
+                            }
+                            else if (user.Role == Roles.Responsable)
+                            {
+                                <div class="pf-field wide">
+                                    <small>Département</small>
+                                    <b>@(user.Department ?? "Non renseigné")</b>
+                                </div>
+                            }
+                            else if (user.Role == Roles.Parent)
+                            {
+                                <div class="pf-field">
+                                    <small>Profession</small>
+                                    <b>@(user.Profession ?? "Non renseignée")</b>
+                                </div>
+                                <div class="pf-field">
+                                    <small>Adresse</small>
+                                    <b>@(user.Address ?? "Non renseignée")</b>
+                                </div>
+                            }
+                            else if (user.Role == Roles.Admin)
+                            {
+                                <div class="pf-note">
+                                    Vous avez un accès complet à la plateforme en tant qu'administrateur.
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                @* ---------- Sécurité ---------- *@
+                <div class="pf-card">
+                    <div class="pf-card-body">
+                        <h3 class="pf-card-title">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6z" />
+                            </svg>
+                            Sécurité
+                        </h3>
+
+                        <div class="pf-status @(user.MustChangePassword ? "warn" : "ok")">
+                            @if (user.MustChangePassword)
+                            {
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path
+                                    d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01" />
+                                </svg>
+                            }
+                            else
+                            {
+                                <Icon Name="check-circle" Size="20" />
+                            }
+                            <div>
+                                <b>État du mot de passe</b>
+                                <p>
+                                    @(user.MustChangePassword
+                                        ? "Vous utilisez encore le mot de passe par défaut. Il est fortement recommandé de le changer."
+                                        : "Votre mot de passe a été modifié. Votre compte est sécurisé.")
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (showPasswordModal)
+{
+    <ChangePasswordModal OnClose="() => showPasswordModal = false" />
+}
+
+@code {
+    private UserResponse? user;
+    private bool loading = true;
+    private bool showPasswordModal = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.User != null)
+        {
+            try
+            {
+                user = await UserApi.GetAsync(Session.User.Id);
+            }
+            catch
+            {
+                Toast.Warning("Impossible de charger le profil.");
+            }
+        }
+        loading = false;
+    }
+
+    private string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+            : parts[0][0].ToString().ToUpperInvariant();
+    }
+
+    private static string RoleClass(string role) => role switch
+    {
+        Roles.Admin => "admin",
+        Roles.Responsable => "responsable",
+        Roles.Enseignant => "enseignant",
+        Roles.Etudiant => "etudiant",
+        Roles.Parent => "parent",
+        _ => ""
+    };
+}

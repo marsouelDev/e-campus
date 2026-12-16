@@ -30,7 +30,6 @@ public class Publication
     public ICollection<Ciblage> Ciblages { get; set; } = [];
     public ICollection<PieceJointe> PiecesJointes { get; set; } = [];
 
-    // Règles métier
     public bool EstVisible(DateTime maintenant) =>
         Statut == StatutPublication.Publiee
         && DatePublication <= maintenant

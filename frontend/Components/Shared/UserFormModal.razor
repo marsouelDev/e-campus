@@ -1,203 +1,825 @@
 @* Formulaire de création / modification d'un utilisateur *@
-<div class="modal-backdrop fade show"></div>
-<div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-        <div class="modal-content border-0 shadow">
-            <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="d-flex flex-column overflow-hidden">
-                <DataAnnotationsValidator />
 
-                <div class="modal-header">
-                    <h5 class="modal-title">@(Form.IsEdit ? "Modifier l'utilisateur" : "Créer un utilisateur")</h5>
-                    <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => OnCancel.InvokeAsync()"
-                            disabled="@Busy"></button>
+<style>
+    .uf-overlay {
+        --f-surface: #ffffff;
+        --f-alt: #fafbfd;
+        --f-hover: #eef3fb;
+        --f-border: #e1e6ef;
+        --f-text: #1b1f27;
+        --f-muted: #6b7488;
+        --f-soft: #9aa2b3;
+        --f-primary: #2f5496;
+        --f-btn: #1f3864;
+        --f-btn-hover: #2a4a85;
+        --f-on-btn: #ffffff;
+        --f-tint: #eef3fb;
+        --f-info-fg: #1e4fa3;
+        --f-ko-bg: #fde8e8;
+        --f-ko: #c93b3b;
+        --f-warn: #a86a00;
+        --f-track: #cbd2de;
+
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background: rgba(15, 20, 32, 0.55);
+        backdrop-filter: blur(3px);
+        color-scheme: light;
+    }
+
+    html.dark .uf-overlay,
+    html[data-bs-theme="dark"] .uf-overlay {
+        --f-surface: #161c2b;
+        --f-alt: #121827;
+        --f-hover: #232c42;
+        --f-border: #2a3346;
+        --f-text: #e6eaf2;
+        --f-muted: #9aa6bf;
+        --f-soft: #6f7a93;
+        --f-primary: #8fb0ff;
+        --f-btn: #8fb0ff;
+        --f-btn-hover: #a8c1ff;
+        --f-on-btn: #0f1420;
+        --f-tint: rgba(143, 176, 255, 0.15);
+        --f-info-fg: #8fb0ff;
+        --f-ko-bg: rgba(255, 138, 138, 0.12);
+        --f-ko: #ff8a8a;
+        --f-warn: #fbbf24;
+        --f-track: #3a4560;
+        color-scheme: dark;
+    }
+
+    @@media (min-width: 640px) {
+        .uf-overlay {
+            align-items: center;
+            padding: 1rem;
+        }
+    }
+
+    .uf-card {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 42rem;
+        max-height: 94vh;
+        overflow: hidden;
+        background: var(--f-surface);
+        color: var(--f-text);
+        border: 1px solid var(--f-border);
+        border-radius: 1rem 1rem 0 0;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    @@media (min-width: 640px) {
+        .uf-card {
+            border-radius: 1rem;
+        }
+    }
+
+    .uf-form {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .uf-head {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--f-border);
+    }
+
+    .uf-head-icon {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 40px;
+        height: 40px;
+        border-radius: 0.75rem;
+        background: var(--f-tint);
+        color: var(--f-primary);
+    }
+
+    .uf-head-text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .uf-title {
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .uf-sub {
+        margin-top: 0.15rem;
+        font-size: 0.75rem;
+        color: var(--f-muted);
+    }
+
+    .uf-close {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        color: var(--f-muted);
+        cursor: pointer;
+    }
+
+    .uf-close:hover:not(:disabled) {
+        background: var(--f-hover);
+        color: var(--f-primary);
+    }
+
+    .uf-close:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .uf-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1.25rem;
+    }
+
+    .uf-grid {
+        display: grid;
+        gap: 1rem;
+    }
+
+    @@media (min-width: 640px) {
+        .uf-grid.cols-2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .uf-grid.cols-12 {
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+        }
+
+        .uf-grid.cols-12>.s7 {
+            grid-column: span 7;
+        }
+
+        .uf-grid.cols-12>.s5 {
+            grid-column: span 5;
+        }
+    }
+
+    .uf-section {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--f-muted);
+    }
+
+    .uf-section::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--f-border);
+    }
+
+    .uf-label {
+        display: block;
+        margin-bottom: 0.375rem;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--f-text);
+    }
+
+    .uf-req {
+        color: var(--f-ko);
+    }
+
+    .uf-opt {
+        font-size: 0.75rem;
+        font-weight: 400;
+        color: var(--f-soft);
+    }
+
+    .uf-err {
+        display: block;
+        margin-top: 0.25rem;
+        font-size: 0.75rem;
+        color: var(--f-ko);
+    }
+
+    .uf-card .uf-input {
+        display: block;
+        width: 100%;
+        height: 40px;
+        padding: 0 0.75rem;
+        background: var(--f-surface);
+        color: var(--f-text);
+        border: 1px solid var(--f-border);
+        border-radius: 0.5rem;
+        font-size: 0.875rem;
+        font-family: inherit;
+        outline: 0;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .uf-card .uf-input::placeholder {
+        color: var(--f-soft);
+    }
+
+    .uf-card .uf-input:focus {
+        border-color: var(--f-primary);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--f-primary) 18%, transparent);
+    }
+
+    .uf-card .uf-input:disabled {
+        background: var(--f-alt);
+        color: var(--f-soft);
+        cursor: not-allowed;
+    }
+
+    .uf-card .uf-input.invalid {
+        border-color: var(--f-ko);
+    }
+
+    .uf-card .uf-input option {
+        background: var(--f-surface);
+        color: var(--f-text);
+    }
+
+    .uf-card .uf-input:-webkit-autofill {
+        -webkit-text-fill-color: var(--f-text);
+        box-shadow: 0 0 0 1000px var(--f-surface) inset;
+    }
+
+    .uf-search {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        height: 40px;
+        margin-bottom: 0.5rem;
+        padding: 0 0.75rem;
+        background: var(--f-alt);
+        color: var(--f-soft);
+        border: 1px solid var(--f-border);
+        border-radius: 0.5rem;
+    }
+
+    .uf-search:focus-within {
+        background: var(--f-surface);
+        border-color: var(--f-primary);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--f-primary) 18%, transparent);
+    }
+
+    .uf-search input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--f-text);
+        font-size: 0.875rem;
+        font-family: inherit;
+    }
+
+    .uf-search input::placeholder {
+        color: var(--f-soft);
+    }
+
+    .uf-selected {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem;
+        margin-bottom: 0.5rem;
+        padding: 0.5rem;
+        background: var(--f-alt);
+        border: 1px dashed var(--f-border);
+        border-radius: 0.5rem;
+    }
+
+    .uf-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.25rem 0.375rem 0.25rem 0.75rem;
+        border-radius: 999px;
+        background: var(--f-tint);
+        color: var(--f-primary);
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .uf-tag button {
+        display: grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+    }
+
+    .uf-tag button:hover {
+        background: color-mix(in srgb, var(--f-primary) 20%, transparent);
+    }
+
+    .uf-clear {
+        margin-left: auto;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--f-ko);
+    }
+
+    .uf-clear:hover {
+        text-decoration: underline;
+    }
+
+    .uf-help {
+        margin-top: 0.375rem;
+        font-size: 0.75rem;
+        color: var(--f-muted);
+    }
+
+    .uf-hint {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.375rem;
+        font-size: 0.75rem;
+        color: var(--f-muted);
+    }
+
+    .uf-hint.warn {
+        margin-top: 0.375rem;
+        color: var(--f-warn);
+    }
+
+    .uf-hint svg {
+        margin-top: 2px;
+        flex-shrink: 0;
+    }
+
+    .uf-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.75rem 1rem;
+        cursor: pointer;
+        background: var(--f-alt);
+        border: 1px solid var(--f-border);
+        border-radius: 0.75rem;
+    }
+
+    .uf-toggle b {
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .uf-toggle small {
+        display: block;
+        font-size: 0.75rem;
+        color: var(--f-muted);
+    }
+
+    .uf-switch {
+        position: relative;
+        display: inline-block;
+        flex-shrink: 0;
+        width: 44px;
+        height: 24px;
+    }
+
+    .uf-switch input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+        z-index: 1;
+    }
+
+    .uf-track {
+        position: absolute;
+        inset: 0;
+        border-radius: 999px;
+        background: var(--f-track);
+        transition: background 0.15s;
+    }
+
+    .uf-thumb {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        transition: transform 0.15s;
+    }
+
+    .uf-switch input:checked~.uf-track {
+        background: var(--f-btn);
+    }
+
+    .uf-switch input:checked~.uf-thumb {
+        transform: translateX(20px);
+    }
+
+    .uf-switch input:focus-visible~.uf-track {
+        outline: 2px solid var(--f-primary);
+        outline-offset: 2px;
+    }
+
+    .uf-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.625rem;
+        padding: 0.75rem 0.875rem;
+        border-radius: 0.5rem;
+        font-size: 13px;
+        line-height: 1.35;
+    }
+
+    .uf-note svg {
+        margin-top: 2px;
+        flex-shrink: 0;
+    }
+
+    .uf-note.info {
+        background: var(--f-tint);
+        color: var(--f-info-fg);
+    }
+
+    .uf-note.error {
+        background: var(--f-ko-bg);
+        color: var(--f-ko);
+    }
+
+    .uf-foot {
+        display: flex;
+        flex-direction: column-reverse;
+        gap: 0.5rem;
+        padding: 0.875rem 1.25rem;
+        background: var(--f-alt);
+        border-top: 1px solid var(--f-border);
+    }
+
+    @@media (min-width: 640px) {
+        .uf-foot {
+            flex-direction: row;
+            justify-content: flex-end;
+        }
+    }
+
+    .uf-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.6rem 1.1rem;
+        border-radius: 0.5rem;
+        cursor: pointer;
+        border: 1px solid var(--f-border);
+        background: var(--f-surface);
+        color: var(--f-text);
+        font-size: 0.875rem;
+        font-weight: 600;
+        font-family: inherit;
+    }
+
+    .uf-btn:hover:not(:disabled) {
+        background: var(--f-hover);
+    }
+
+    .uf-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .uf-btn.primary {
+        background: var(--f-btn);
+        border-color: var(--f-btn);
+        color: var(--f-on-btn);
+    }
+
+    .uf-btn.primary:hover:not(:disabled) {
+        background: var(--f-btn-hover);
+        border-color: var(--f-btn-hover);
+    }
+
+    .uf-spinner {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+        border-top-color: currentColor;
+        animation: uf-spin 0.8s linear infinite;
+    }
+
+    @@keyframes uf-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+</style>
+
+<div class="uf-overlay" @onclick="() => { if (!Busy) OnCancel.InvokeAsync(); }">
+    <div class="uf-card" role="dialog" aria-modal="true" aria-labelledby="form-title" @onclick:stopPropagation="true">
+
+        <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="uf-form">
+            <DataAnnotationsValidator />
+
+            @* ---------- En-tête ---------- *@
+            <div class="uf-head">
+                <span class="uf-head-icon">
+                    <Icon Name="@(Form.IsEdit ? "edit" : "user-plus")" Size="20" />
+                </span>
+                <div class="uf-head-text">
+                    <div id="form-title" class="uf-title">
+                        @(Form.IsEdit ? "Modifier l'utilisateur" : "Créer un utilisateur")
+                    </div>
+                    <div class="uf-sub">
+                        @(Form.IsEdit ? "Mettez à jour les informations du compte." : "Renseignez les informations du nouveau compte.")
+                    </div>
+                </div>
+                <button type="button" class="uf-close" aria-label="Fermer" disabled="@Busy"
+                        @onclick="() => OnCancel.InvokeAsync()">
+                    <Icon Name="x" Size="18" />
+                </button>
+            </div>
+
+            @* ---------- Corps ---------- *@
+            <div class="uf-body">
+
+                <div class="uf-section">Informations générales</div>
+
+                <div>
+                    <label for="u-name" class="uf-label">Nom complet <span class="uf-req">*</span></label>
+                    <InputText id="u-name" class="uf-input" placeholder="Ex. Jean Dupont" autocomplete="off"
+                               @bind-Value="Form.FullName" />
+                    <ValidationMessage For="() => Form.FullName" class="uf-err" />
                 </div>
 
-                <div class="modal-body">
-
-                    @* ---------- Informations générales ---------- *@
-                    <h6 class="text-uppercase text-muted small fw-semibold mb-3">Informations générales</h6>
-
-                    <div class="mb-3">
-                        <label for="u-name" class="form-label">Nom complet <span class="text-danger">*</span></label>
-                        <InputText id="u-name" class="form-control" placeholder="Ex. Jean Dupont" autocomplete="off"
-                                   @bind-Value="Form.FullName" />
-                        <ValidationMessage For="() => Form.FullName" class="text-danger small" />
+                <div class="uf-grid cols-12">
+                    <div class="s7">
+                        <label for="u-email" class="uf-label">Email <span class="uf-req">*</span></label>
+                        <InputText id="u-email" class="uf-input" placeholder="nom@exemple.com" autocomplete="off"
+                                   @bind-Value="Form.Email" disabled="@Form.IsEdit" />
+                        <ValidationMessage For="() => Form.Email" class="uf-err" />
                     </div>
+                    <div class="s5">
+                        <label for="u-role" class="uf-label">Rôle <span class="uf-req">*</span></label>
+                        <InputSelect id="u-role" class="uf-input" @bind-Value="Form.Role" disabled="@Form.IsEdit">
+                            @foreach (var r in AllowedRoles)
+                            {
+                                <option value="@r">@Roles.Label(r)</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => Form.Role" class="uf-err" />
+                    </div>
+                </div>
 
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-7">
-                            <label for="u-email" class="form-label">Email <span class="text-danger">*</span></label>
-                            <InputText id="u-email" class="form-control" placeholder="nom@exemple.com"
-                                       autocomplete="off" @bind-Value="Form.Email" disabled="@Form.IsEdit" />
-                            <ValidationMessage For="() => Form.Email" class="text-danger small" />
-                        </div>
-                        <div class="col-md-5">
-                            <label for="u-role" class="form-label">Rôle <span class="text-danger">*</span></label>
-                            <InputSelect id="u-role" class="form-select" @bind-Value="Form.Role"
-                                         disabled="@Form.IsEdit">
-                                @foreach (var r in AllowedRoles)
+                <div>
+                    <label for="u-phone" class="uf-label">
+                        Téléphone <span class="uf-opt">(facultatif)</span>
+                    </label>
+                    <InputText id="u-phone" class="uf-input" placeholder="Ex. 6 12 34 56 78" autocomplete="off"
+                               @bind-Value="Form.Phone" />
+                    <ValidationMessage For="() => Form.Phone" class="uf-err" />
+                </div>
+
+                <div class="uf-section" style="padding-top:0.5rem">
+                    Informations @(Roles.Label(Form.Role).ToLowerInvariant())
+                </div>
+
+                @switch (Form.Role)
+                {
+                    case Roles.Etudiant:
+                        <div class="uf-grid cols-2">
+                            <div>
+                                <label for="u-birth" class="uf-label">Date de naissance</label>
+                                <InputDate TValue="DateOnly?" id="u-birth" class="uf-input" @bind-Value="Form.BirthDate" />
+                                <ValidationMessage For="() => Form.BirthDate" class="uf-err" />
+                            </div>
+                            <div>
+                                <label for="u-class" class="uf-label">Classe</label>
+                                <InputSelect id="u-class" class="uf-input" @bind-Value="Form.ClasseId">
+                                    <option value="">— Sélectionner une classe —</option>
+                                    @foreach (var c in Classes)
+                                    {
+                                        <option value="@c.Id">@c.Code — @c.Libelle</option>
+                                    }
+                                </InputSelect>
+                                @if (Classes.Count == 0)
                                 {
-                                    <option value="@r">@Roles.Label(r)</option>
+                                    <div class="uf-hint warn">
+                                        <Icon Name="alert" Size="14" />
+                                        <span>Aucune classe disponible. Créez d'abord une classe dans la page « Classes ».</span>
+                                    </div>
                                 }
-                            </InputSelect>
-                            <ValidationMessage For="() => Form.Role" class="text-danger small" />
-                        </div>
-                    </div>
-
-                    <div class="mb-4">
-                        <label for="u-phone" class="form-label">
-                            Téléphone <span class="text-muted small">(facultatif)</span>
-                        </label>
-                        <InputText id="u-phone" class="form-control" placeholder="Ex. 6 12 34 56 78" autocomplete="off"
-                                   @bind-Value="Form.Phone" />
-                        <ValidationMessage For="() => Form.Phone" class="text-danger small" />
-                    </div>
-
-                    <hr class="text-muted" />
-
-                    @* ---------- Informations propres au rôle ---------- *@
-                    <h6 class="text-uppercase text-muted small fw-semibold mb-3">
-                        Informations @(Roles.Label(Form.Role).ToLowerInvariant())
-                    </h6>
-
-                    @switch (Form.Role)
-                    {
-                        case Roles.Etudiant:
-                            <div class="row g-3 mb-3">
-                                <div class="col-md-6">
-                                    <label for="u-birth" class="form-label">Date de naissance</label>
-                                    <InputDate TValue="DateOnly?" id="u-birth" class="form-control"
-                                               @bind-Value="Form.BirthDate" />
-                                    <ValidationMessage For="() => Form.BirthDate" class="text-danger small" />
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="u-class" class="form-label">Classe</label>
-                                    <InputText id="u-class" class="form-control" placeholder="Ex. 3ème A"
-                                               @bind-Value="Form.ClassName" />
-                                    <ValidationMessage For="() => Form.ClassName" class="text-danger small" />
-                                </div>
                             </div>
+                        </div>
 
-                            <div class="mb-3">
-                                <label class="form-label">Parents / tuteurs</label>
-                                <div class="border rounded p-2 bg-light" style="max-height: 160px; overflow: auto;">
-                                    @if (Parents.Count == 0)
-                                    {
-                                        <span class="text-muted small">
-                                            Aucun parent enregistré : créez d'abord un compte Parent.
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        @foreach (var p in Parents)
+                        <div>
+                            <label class="uf-label">Parents / tuteurs</label>
+
+                            @if (Parents.Count == 0)
+                            {
+                                <div class="uf-hint">
+                                    <Icon Name="info" Size="14" />
+                                    <span>Aucun parent enregistré : créez d'abord un compte Parent.</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="uf-search">
+                                    <Icon Name="search" Size="16" />
+                                    <input placeholder="Rechercher un parent…" @bind="parentSearch" @bind:event="oninput" />
+                                </div>
+
+                                @if (Form.ParentIds.Count > 0)
+                                {
+                                    <div class="uf-selected">
+                                        @foreach (var pid in Form.ParentIds.ToList())
                                         {
-                                            <div class="form-check py-1">
-                                                <input class="form-check-input" type="checkbox" id="@($"parent-{p.Id}")"
-                                                       checked="@Form.ParentIds.Contains(p.Id)" @onchange="e => ToggleParent(p.Id, e)" />
-                                                <label class="form-check-label" for="@($"parent-{p.Id}")">
-                                                    @p.FullName <span class="text-muted small">(@p.Email)</span>
-                                                </label>
-                                            </div>
+                                            var parent = Parents.FirstOrDefault(p => p.Id == pid);
+                                            if (parent is not null)
+                                            {
+                                                <span class="uf-tag">
+                                                    @parent.FullName
+                                                    <button type="button" aria-label="Retirer @parent.FullName"
+                                                            @onclick="() => RemoveParent(pid)">
+                                                        <Icon Name="x" Size="12" />
+                                                    </button>
+                                                </span>
+                                            }
                                         }
+                                        <button type="button" class="uf-clear" @onclick="ClearParents">Tout effacer</button>
+                                    </div>
+                                }
+
+                                <select class="uf-input" @onchange="AddParentFromSelect">
+                                    <option value="">— Ajouter un parent —</option>
+                                    @foreach (var p in FilteredAvailableParents())
+                                    {
+                                        <option value="@p.Id">@p.FullName (@p.Email)</option>
                                     }
+                                </select>
+
+                                <div class="uf-help">
+                                    @Form.ParentIds.Count parent(s) sélectionné(s) sur @Parents.Count disponible(s)
                                 </div>
-                            </div>
-                            break;
-
-                        case Roles.Enseignant:
-                            <div class="mb-3">
-                                <label for="u-spec" class="form-label">Spécialité</label>
-                                <InputText id="u-spec" class="form-control" placeholder="Ex. Mathématiques"
-                                           @bind-Value="Form.Speciality" />
-                                <ValidationMessage For="() => Form.Speciality" class="text-danger small" />
-                            </div>
-                            break;
-
-                        case Roles.Responsable:
-                            <div class="mb-3">
-                                <label for="u-dept" class="form-label">Département</label>
-                                <InputText id="u-dept" class="form-control" placeholder="Ex. Scolarité"
-                                           @bind-Value="Form.Department" />
-                                <ValidationMessage For="() => Form.Department" class="text-danger small" />
-                            </div>
-                            break;
-
-                        case Roles.Parent:
-                            <div class="row g-3 mb-3">
-                                <div class="col-md-6">
-                                    <label for="u-job" class="form-label">Profession</label>
-                                    <InputText id="u-job" class="form-control" @bind-Value="Form.Profession" />
-                                    <ValidationMessage For="() => Form.Profession" class="text-danger small" />
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="u-addr" class="form-label">Adresse</label>
-                                    <InputText id="u-addr" class="form-control" @bind-Value="Form.Address" />
-                                    <ValidationMessage For="() => Form.Address" class="text-danger small" />
-                                </div>
-                            </div>
-                            break;
-                    }
-
-                    @* ---------- Statut / information ---------- *@
-                    @if (Form.IsEdit)
-                    {
-                        <hr class="text-muted" />
-                        <div class="form-check form-switch">
-                            <InputCheckbox id="u-active" class="form-check-input" @bind-Value="Form.IsActive" />
-                            <label class="form-check-label" for="u-active">Compte actif</label>
+                            }
                         </div>
-                    }
-                    else
-                    {
-                        <div class="alert alert-info py-2 small mt-3 mb-0" role="note">
-                            Un mot de passe par défaut sera envoyé par email. L'utilisateur devra le changer à sa
-                            première connexion.
+                        break;
+
+                    case Roles.Enseignant:
+                        <div>
+                            <label for="u-spec" class="uf-label">Spécialité</label>
+                            <InputText id="u-spec" class="uf-input" placeholder="Ex. Mathématiques"
+                                       @bind-Value="Form.Speciality" />
+                            <ValidationMessage For="() => Form.Speciality" class="uf-err" />
+                        </div>
+                        break;
+
+                    case Roles.Responsable:
+                        <div>
+                            <label for="u-dept" class="uf-label">Département</label>
+                            <InputText id="u-dept" class="uf-input" placeholder="Ex. Scolarité" @bind-Value="Form.Department" />
+                            <ValidationMessage For="() => Form.Department" class="uf-err" />
+                        </div>
+                        break;
+
+                    case Roles.Parent:
+                        <div class="uf-grid cols-2">
+                            <div>
+                                <label for="u-job" class="uf-label">Profession</label>
+                                <InputText id="u-job" class="uf-input" @bind-Value="Form.Profession" />
+                                <ValidationMessage For="() => Form.Profession" class="uf-err" />
+                            </div>
+                            <div>
+                                <label for="u-addr" class="uf-label">Adresse</label>
+                                <InputText id="u-addr" class="uf-input" @bind-Value="Form.Address" />
+                                <ValidationMessage For="() => Form.Address" class="uf-err" />
+                            </div>
+                        </div>
+                        break;
+                }
+
+                @if (Form.IsEdit)
+                {
+                    <label for="u-active" class="uf-toggle">
+                        <span>
+                            <b>Compte actif</b>
+                            <small>Un compte désactivé ne peut plus se connecter.</small>
+                        </span>
+                        <span class="uf-switch">
+                            <InputCheckbox id="u-active" @bind-Value="Form.IsActive" />
+                            <span class="uf-track"></span>
+                            <span class="uf-thumb"></span>
+                        </span>
+                    </label>
+                }
+                else
+                {
+                    <div class="uf-note info" role="note">
+                        <Icon Name="info" Size="16" />
+                        <span>Un mot de passe par défaut sera envoyé par email. L'utilisateur devra le changer à sa première
+                            connexion.</span>
                         </div>
                     }
 
                     @if (!string.IsNullOrWhiteSpace(Error))
                     {
-                        <div class="alert alert-danger py-2 mt-3 mb-0" role="alert">@Error</div>
+                        <div class="uf-note error" role="alert">
+                            <Icon Name="x-circle" Size="16" />
+                            <span>@Error</span>
+                        </div>
                     }
                 </div>
 
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync()"
-                            disabled="@Busy">
+                @* ---------- Pied ---------- *@
+                <div class="uf-foot">
+                    <button type="button" class="uf-btn" disabled="@Busy" @onclick="() => OnCancel.InvokeAsync()">
                         Annuler
                     </button>
-                    <button type="submit" class="btn btn-primary" disabled="@Busy">
+                    <button type="submit" class="uf-btn primary" disabled="@Busy">
                         @if (Busy)
                         {
-                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            <span class="uf-spinner" aria-hidden="true"></span>
                             <span>Enregistrement…</span>
                         }
                         else
                         {
-                            @(Form.IsEdit ? "Enregistrer" : "Créer et envoyer les identifiants")
+                            <Icon Name="@(Form.IsEdit ? "check-circle" : "user-plus")" Size="16" />
+                            <span>@(Form.IsEdit ? "Enregistrer" : "Créer et envoyer les identifiants")</span>
                         }
                     </button>
                 </div>
             </EditForm>
         </div>
     </div>
-</div>
 
 @code {
     [Parameter, EditorRequired] public UserForm Form { get; set; } = default!;
     [Parameter] public IReadOnlyList<UserResponse> Parents { get; set; } = [];
+    [Parameter] public IReadOnlyList<ClasseResponse> Classes { get; set; } = [];
     [Parameter] public IReadOnlyList<string> AllowedRoles { get; set; } = Roles.All;
     [Parameter] public bool Busy { get; set; }
     [Parameter] public string? Error { get; set; }
     [Parameter] public EventCallback OnSave { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
+    private string parentSearch = "";
+
     private Task SubmitAsync() => OnSave.InvokeAsync();
 
-    private void ToggleParent(int id, ChangeEventArgs e)
+    private List<UserResponse> FilteredAvailableParents()
     {
-        var selected = e.Value is true;
-        if (selected && !Form.ParentIds.Contains(id)) Form.ParentIds.Add(id);
-        if (!selected) Form.ParentIds.Remove(id);
+        var q = parentSearch.Trim();
+        return Parents
+            .Where(p => !Form.ParentIds.Contains(p.Id))
+            .Where(p => q == ""
+                || p.FullName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || p.Email.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(p => p.FullName)
+            .ToList();
     }
+
+    private void AddParentFromSelect(ChangeEventArgs e)
+    {
+        if (e.Value is string val && int.TryParse(val, out var id) && !Form.ParentIds.Contains(id))
+        {
+            Form.ParentIds.Add(id);
+            parentSearch = "";
+        }
+    }
+
+    private void RemoveParent(int id) => Form.ParentIds.Remove(id);
+
+    private void ClearParents() => Form.ParentIds.Clear();
 }

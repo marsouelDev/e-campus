@@ -1,0 +1,154 @@
+@page "/journal"
+@inject JournalService JournalApi
+@inject AuthSession Session
+
+<PageTitle>Journal · e-Campus</PageTitle>
+
+<RoleGuard Roles="Admin">
+
+    @* ---------- En-tête ---------- *@
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+        <div class="me-auto">
+            <h1 class="h3 mb-0">Journal des actions</h1>
+            <p class="text-muted small mb-0">
+                Trace non modifiable des actions sensibles du module e-Académie.
+            </p>
+        </div>
+        <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@loading">Actualiser</button>
+    </div>
+
+    @* ---------- Filtres ---------- *@
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-4">
+                    <select class="form-select" @bind="actionFilter">
+                        <option value="">Toutes les actions</option>
+                        @foreach (var a in actions)
+                        {
+                            <option value="@a">@a</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <select class="form-select" @bind="entiteFilter">
+                        <option value="">Toutes les entités</option>
+                        @foreach (var e in entites)
+                        {
+                            <option value="@e">@e</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4 text-md-end text-muted small">
+                    @Filtered().Count / @entries.Count entrée(s)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ---------- Contenu ---------- *@
+    @if (loadError is not null)
+    {
+        <div class="alert alert-danger d-flex align-items-center" role="alert">
+            <span class="me-auto">@loadError</span>
+            <button class="btn btn-sm btn-outline-danger" @onclick="LoadAsync">Réessayer</button>
+        </div>
+    }
+    else if (loading)
+    {
+        <div class="text-center text-muted py-5">
+            <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+            Chargement…
+        </div>
+    }
+    else
+    {
+        var rows = Filtered();
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Date</th>
+                            <th>Utilisateur</th>
+                            <th>Action</th>
+                            <th>Entité</th>
+                            <th>Détails</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var j in rows)
+                        {
+                            <tr @key="j.Id">
+                                <td class="ps-3 text-nowrap small">@j.Date.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="small">@j.Utilisateur <span class="text-muted">(@j.UtilisateurId)</span></td>
+                                <td><span class="badge text-bg-primary">@j.Action</span></td>
+                                <td class="small">
+                                    @j.Entite
+                                    @if (j.EntiteId is not null)
+                                    {
+                                        <span class="text-muted">#@j.EntiteId</span>
+                                    }
+                                </td>
+                                <td class="small">@j.Details</td>
+                            </tr>
+                        }
+
+                        @if (rows.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-5">Aucune entrée de journal.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</RoleGuard>
+
+@code {
+    private List<JournalEntry> entries = [];
+    private string actionFilter = "";
+    private string entiteFilter = "";
+    private bool loading = true;
+    private string? loadError;
+
+    private IReadOnlyList<string> actions = [];
+    private IReadOnlyList<string> entites = [];
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private IReadOnlyList<JournalEntry> Filtered() =>
+        entries
+            .Where(j => actionFilter == "" || j.Action == actionFilter)
+            .Where(j => entiteFilter == "" || j.Entite == entiteFilter)
+            .ToList();
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        loadError = null;
+        try
+        {
+            entries = await JournalApi.GetAllAsync();
+
+            var previousAction = actionFilter;
+            var previousEntite = entiteFilter;
+            actions = entries.Select(j => j.Action).Distinct().OrderBy(a => a).ToList();
+            entites = entries.Select(j => j.Entite).Distinct().OrderBy(e => e).ToList();
+
+            if (!actions.Contains(previousAction)) actionFilter = "";
+            if (!entites.Contains(previousEntite)) entiteFilter = "";
+        }
+        catch (ApiException e)
+        {
+            if (e.Status == HttpStatusCode.Unauthorized) Session.SignOut();
+            else loadError = e.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

@@ -16,6 +16,13 @@ public sealed class ApiClient(IHttpClientFactory factory, AuthSession session)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+  
+    public string GetBaseAddress()
+    {
+        var client = factory.CreateClient("api");
+        return client.BaseAddress?.ToString() ?? "/";
+    }
+
     public Task<T?> GetAsync<T>(string path, string? token = null, CancellationToken ct = default) =>
         SendAsync<T>(HttpMethod.Get, path, null, token, ct);
 
@@ -52,7 +59,65 @@ public sealed class ApiClient(IHttpClientFactory factory, AuthSession session)
         }
     }
 
-    // { "message": "..." } (vos contrôleurs), ou erreurs de validation ASP.NET
+    public async Task<T?> SendMultipartAsync<T>(string path, HttpContent content, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path.TrimStart('/'))
+        {
+            Content = content
+        };
+
+        var jwt = session.Token;
+        if (jwt is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await factory.CreateClient("api").SendAsync(request, ct);
+        }
+        catch (HttpRequestException)
+        {
+            throw new ApiException(0, "Impossible de vous connecter. Réessayez dans un instant.");
+        }
+
+        using (response)
+        {
+            var text = await response.Content.ReadAsStringAsync(ct);
+            if (!response.IsSuccessStatusCode)
+                throw new ApiException(response.StatusCode, ErrorMessage(response.StatusCode, text));
+
+            return string.IsNullOrWhiteSpace(text) ? default : JsonSerializer.Deserialize<T>(text, Json);
+        }
+    }
+
+    public async Task<Stream?> GetStreamAsync(string path, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path.TrimStart('/'));
+
+        var jwt = session.Token;
+        if (jwt is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await factory.CreateClient("api").SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
+        catch (HttpRequestException)
+        {
+            throw new ApiException(0, "Impossible de vous connecter. Réessayez dans un instant.");
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorText = await response.Content.ReadAsStringAsync(ct);
+            throw new ApiException(response.StatusCode, ErrorMessage(response.StatusCode, errorText));
+        }
+
+        return await response.Content.ReadAsStreamAsync(ct);
+    }
+
     private static string ErrorMessage(HttpStatusCode status, string body)
     {
         try
@@ -69,7 +134,7 @@ public sealed class ApiClient(IHttpClientFactory factory, AuthSession session)
                 if (root.TryGetProperty("title", out var t) && t.ValueKind == JsonValueKind.String) return t.GetString()!;
             }
         }
-        catch (JsonException) { /* corps vide ou non JSON */ }
+        catch (JsonException) { }
 
         return status switch
         {
