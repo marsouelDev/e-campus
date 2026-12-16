@@ -462,17 +462,37 @@
 
                 <div class="cf-grid cols-2">
                     <div>
-                        <label for="c-niveau" class="cf-label">Niveau</label>
-                        <InputText id="c-niveau" class="cf-input" placeholder="Ex. Licence 2" autocomplete="off"
-                                   @bind-Value="Form.Niveau" />
-                        <ValidationMessage For="() => Form.Niveau" class="cf-err" />
+                        <label for="c-filiere" class="cf-label">Filière</label>
+                        <InputSelect id="c-filiere" class="cf-input" @bind-Value="Form.FiliereId"
+                                     @bind-Value:after="OnFiliereChange">
+                            <option value="">— Aucune —</option>
+                            @foreach (var f in Filieres)
+                            {
+                                <option value="@f.Id">@f.Code — @f.Intitule</option>
+                            }
+                        </InputSelect>
                     </div>
                     <div>
-                        <label for="c-filiere" class="cf-label">Filière</label>
-                        <InputText id="c-filiere" class="cf-input" placeholder="Ex. Informatique" autocomplete="off"
-                                   @bind-Value="Form.Filiere" />
-                        <ValidationMessage For="() => Form.Filiere" class="cf-err" />
+                        <label for="c-niveau" class="cf-label">Niveau</label>
+                        <InputSelect id="c-niveau" class="cf-input" @bind-Value="Form.NiveauId">
+                            <option value="">— Aucun —</option>
+                            @foreach (var n in NiveauxDisponibles)
+                            {
+                                <option value="@n.Id">@n.Code — @n.Intitule</option>
+                            }
+                        </InputSelect>
                     </div>
+                </div>
+
+                <div>
+                    <label for="c-annee" class="cf-label">Année académique</label>
+                    <InputSelect id="c-annee" class="cf-input" @bind-Value="Form.AnneeAcademiqueId">
+                        <option value="">— Aucune —</option>
+                        @foreach (var a in Annees)
+                        {
+                            <option value="@a.Id">@a.Libelle</option>
+                        }
+                    </InputSelect>
                 </div>
 
                 @if (Form.IsEdit)
@@ -522,11 +542,24 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired] public ClassForm Form { get; set; } = default!;
+    [Parameter, EditorRequired] public ClasseAcademiqueForm Form { get; set; } = default!;
+    [Parameter] public List<Filiere> Filieres { get; set; } = [];
+    [Parameter] public List<Annee> Annees { get; set; } = [];
     [Parameter] public bool Busy { get; set; }
     [Parameter] public string? Error { get; set; }
     [Parameter] public EventCallback OnSave { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
+
+    private IEnumerable<Niveau> NiveauxDisponibles =>
+        Form.FiliereId is { } fid
+            ? Filieres.FirstOrDefault(f => f.Id == fid)?.Niveaux ?? []
+            : [];
+
+    private void OnFiliereChange()
+    {
+        if (Form.NiveauId is { } niveauId && NiveauxDisponibles.All(n => n.Id != niveauId))
+            Form.NiveauId = null;
+    }
 
     private Task SubmitAsync() => OnSave.InvokeAsync();
 }

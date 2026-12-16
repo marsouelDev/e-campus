@@ -31,7 +31,7 @@ public class SallesController(ApplicationDbContext db, JournalService journal) :
     }
 
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<SalleResponse>> Create(SalleRequest req)
     {
         if (Check(req) is { } err) return BadRequest(new { message = err });
@@ -57,7 +57,7 @@ public class SallesController(ApplicationDbContext db, JournalService journal) :
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<SalleResponse>> Update(int id, SalleRequest req)
     {
         if (Check(req) is { } err) return BadRequest(new { message = err });
@@ -83,7 +83,7 @@ public class SallesController(ApplicationDbContext db, JournalService journal) :
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<IActionResult> Delete(int id)
     {
         var salle = await db.Salles.FindAsync(id);

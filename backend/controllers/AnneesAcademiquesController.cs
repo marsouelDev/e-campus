@@ -64,7 +64,7 @@ public class AnneesAcademiquesController(
     // ---------- Création / modification ----------
 
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<AnneeResponse>> Create(AnneeRequest req)
     {
 
@@ -96,7 +96,7 @@ public class AnneesAcademiquesController(
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<AnneeResponse>> Update(int id, AnneeRequest req)
     {
 
@@ -141,7 +141,7 @@ public class AnneesAcademiquesController(
     // ---------- Cycle de vie ----------
 
     [HttpPost("{id:int}/activer")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<AnneeResponse>> Activer(int id)
     {
 
@@ -175,7 +175,7 @@ public class AnneesAcademiquesController(
     }
 
     [HttpPost("{id:int}/cloturer")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<AnneeResponse>> Cloturer(int id)
     {
 
@@ -199,7 +199,7 @@ public class AnneesAcademiquesController(
     // ---------- Périodes (semestres / trimestres) ----------
 
     [HttpPost("{id:int}/periodes")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<AnneeResponse>> AddPeriode(int id, PeriodeRequest req)
     {
 
@@ -240,7 +240,7 @@ public class AnneesAcademiquesController(
     }
 
     [HttpPut("periodes/{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<AnneeResponse>> UpdatePeriode(int id, PeriodeRequest req)
     {
 
@@ -281,7 +281,7 @@ public class AnneesAcademiquesController(
     }
 
     [HttpDelete("periodes/{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<AnneeResponse>> DeletePeriode(int id)
     {
 

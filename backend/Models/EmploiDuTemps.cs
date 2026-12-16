@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Backend.Models;
 
-// Jours de la semaine (ET-01)
+// Jours de la semaine 
 public static class JoursSemaine
 {
     public static readonly string[] All =
@@ -22,7 +22,7 @@ public static class StatutsCreneau
     public static readonly string[] All = [Brouillon, Publie];
 }
 
-// ET-01 : créneau hebdomadaire (jour, heure début/fin, salle, enseignement).
+//  créneau hebdomadaire (jour, heure début/fin, salle, enseignement).
 public class Creneau
 {
     public int Id { get; set; }
@@ -51,7 +51,7 @@ public class Creneau
     public double DureeHeures => (double)(HeureFin - HeureDebut).Ticks / TimeSpan.TicksPerHour;
 }
 
-// ET-04 : indisponibilité signalée par un enseignant.
+//  indisponibilité signalée par un enseignant.
 public class Indisponibilite
 {
     public int Id { get; set; }
@@ -71,7 +71,7 @@ public class Indisponibilite
     public DateTime CreeLe { get; set; } = DateTime.UtcNow;
 }
 
-// ET-05 / RG-08 : trace immuable d'un ajustement d'emploi du temps
+// trace immuable d'un ajustement d'emploi du temps
 // (ancien créneau, nouveau créneau, motif, auteur, date).
 public class Ajustement
 {

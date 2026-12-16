@@ -2,12 +2,10 @@ using Frontend.Models;
 
 namespace Frontend.Services;
 
-// API e-Académie : emplois du temps, ajustements et indisponibilités (ET-01 → ET-08)
 public sealed class EmploiDuTempsService(ApiClient api)
 {
     private const string Base = "v1/emplois-du-temps";
 
-    // ET-07 : consultation par classe, enseignant ou salle
     public async Task<List<Creneau>> GetAsync(int? classe = null, int? enseignant = null,
         int? salle = null, int? annee = null)
     {
@@ -42,14 +40,11 @@ public sealed class EmploiDuTempsService(ApiClient api)
     public Task DeleteAsync(int id) =>
         api.SendAsync<object>(HttpMethod.Delete, $"{Base}/{id}");
 
-    // ET-03 : publication
     public Task<PublishResult?> PublierAsync(int classe, int annee) =>
         api.SendAsync<PublishResult>(HttpMethod.Post, $"{Base}/publier?classe={classe}&annee={annee}");
 
     public Task<PublishResult?> DepublierAsync(int classe, int annee) =>
         api.SendAsync<PublishResult>(HttpMethod.Post, $"{Base}/depublier?classe={classe}&annee={annee}");
-
-    // ET-05 / RG-08 : ajustements tracés
     public Task<Ajustement?> AjusterAsync(int creneauId, AjustementForm f) =>
         api.SendAsync<Ajustement>(HttpMethod.Post, $"{Base}/{creneauId}/ajuster", new
         {
@@ -66,7 +61,6 @@ public sealed class EmploiDuTempsService(ApiClient api)
         await api.GetAsync<List<Ajustement>>(
             $"{Base}/ajustements?{(classe.HasValue ? $"classe={classe}&" : "")}{(annee.HasValue ? $"annee={annee}" : "")}") ?? [];
 
-    // ET-04 : indisponibilités
     public async Task<List<Indisponibilite>> GetIndisponibilitesAsync(int? enseignant = null) =>
         await api.GetAsync<List<Indisponibilite>>(
             $"v1/indisponibilites{(enseignant.HasValue ? $"?enseignant={enseignant}" : "")}") ?? [];

@@ -27,12 +27,12 @@ public class ApplicationDbContext : DbContext
     public DbSet<Seance> Seances => Set<Seance>();
     public DbSet<Commentaire> Commentaires => Set<Commentaire>();
 
-    // --- Module e-Académie ---
+    // Module e-Académie 
     public DbSet<AnneeAcademique> AnneesAcademiques => Set<AnneeAcademique>();
     public DbSet<Periode> Periodes => Set<Periode>();
     public DbSet<Journal> Journals => Set<Journal>();
 
-    // --- e-Académie Sprint 2 : structure pédagogique ---
+    // structure pédagogique 
     public DbSet<Filiere> Filieres => Set<Filiere>();
     public DbSet<Niveau> Niveaux => Set<Niveau>();
     public DbSet<UniteEnseignement> UnitesEnseignement => Set<UniteEnseignement>();
@@ -40,17 +40,20 @@ public class ApplicationDbContext : DbContext
     public DbSet<Salle> Salles => Set<Salle>();
     public DbSet<Inscription> Inscriptions => Set<Inscription>();
 
-    // --- e-Académie Sprint 3 : programmation et affectations ---
+    // programmation et affectations 
     public DbSet<Enseignement> Enseignements => Set<Enseignement>();
     public DbSet<Affectation> Affectations => Set<Affectation>();
 
-    // --- e-Académie Sprint 4 : emplois du temps ---
+    // emplois du temps 
     public DbSet<Creneau> Creneaux => Set<Creneau>();
     public DbSet<Indisponibilite> Indisponibilites => Set<Indisponibilite>();
     public DbSet<Ajustement> Ajustements => Set<Ajustement>();
 
-    // --- e-Académie Sprint 5 : ressources pédagogiques ---
+    // ressources pédagogiques 
     public DbSet<RessourcePedagogique> RessourcesPedagogiques => Set<RessourcePedagogique>();
+
+    // e-presence 
+    public DbSet<Presence> Presences => Set<Presence>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -80,7 +83,6 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(x => x.StudentUserId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        // ✅ NOUVEAU : Configuration de la table Classe
         b.Entity<Classe>(e =>
         {
             e.HasIndex(c => c.Code).IsUnique();
@@ -88,7 +90,6 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(s => s.ClasseId).OnDelete(DeleteBehavior.SetNull);
         });
 
-        // Configurations pour e-Babillard Publications
         b.Entity<Publication>(e =>
         {
             e.HasIndex(p => new { p.Statut, p.DatePublication });
@@ -106,7 +107,6 @@ public class ApplicationDbContext : DbContext
             e.HasIndex(pj => pj.PublicationId);
         });
 
-        // Configurations pour e-TextBook
         b.Entity<Seance>(e =>
         {
             e.HasIndex(s => new { s.ClasseId, s.Date });
@@ -130,7 +130,6 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(c => c.AuteurId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        // --- Module e-Académie ---
         b.Entity<AnneeAcademique>(e =>
         {
             e.HasIndex(a => a.Libelle).IsUnique();
@@ -138,7 +137,6 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(p => p.AnneeAcademiqueId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        // --- e-Académie Sprint 2 : structure pédagogique ---
         b.Entity<Filiere>(e =>
         {
             e.HasIndex(f => f.Code).IsUnique();
@@ -170,7 +168,6 @@ public class ApplicationDbContext : DbContext
 
         b.Entity<Inscription>(e =>
         {
-            // RG-11 : une seule classe par étudiant et par année académique
             e.HasIndex(i => new { i.EtudiantId, i.AnneeAcademiqueId }).IsUnique();
             e.HasOne(i => i.Etudiant).WithMany()
                 .HasForeignKey(i => i.EtudiantId).OnDelete(DeleteBehavior.Cascade);
@@ -180,7 +177,6 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(i => i.AnneeAcademiqueId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        // Rattachements de la classe (SP-02, colonnes nullables = additif)
         b.Entity<Classe>(e =>
         {
             e.HasOne(c => c.FiliereRef).WithMany(f => f.Classes)
@@ -191,10 +187,8 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(c => c.AnneeAcademiqueId).OnDelete(DeleteBehavior.SetNull);
         });
 
-        // --- e-Académie Sprint 3 : programmation et affectations ---
         b.Entity<Enseignement>(e =>
         {
-            // Une seule programmation d'une matière dans une classe pour une période
             e.HasIndex(x => new { x.MatiereId, x.ClasseId, x.AnneeAcademiqueId, x.PeriodeId }).IsUnique();
             e.HasOne(x => x.Matiere).WithMany()
                 .HasForeignKey(x => x.MatiereId).OnDelete(DeleteBehavior.Restrict);
@@ -217,7 +211,6 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(a => a.EnseignantId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        // --- e-Académie Sprint 4 : emplois du temps ---
         b.Entity<Creneau>(e =>
         {
             e.HasIndex(c => new { c.ClasseId, c.Jour });
@@ -254,7 +247,6 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(a => a.NouvelEnseignantId).OnDelete(DeleteBehavior.SetNull);
         });
 
-        // --- e-Académie Sprint 5 : ressources pédagogiques ---
         b.Entity<RessourcePedagogique>(e =>
         {
             e.HasIndex(r => r.EnseignementId);
@@ -262,6 +254,26 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(r => r.EnseignementId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(r => r.Auteur).WithMany()
                 .HasForeignKey(r => r.AuteurId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Presence>(e =>
+        {
+            e.HasIndex(p => new { p.SeanceId, p.EtudiantId }).IsUnique();
+
+            e.HasOne(p => p.Seance)
+             .WithMany()
+             .HasForeignKey(p => p.SeanceId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(p => p.Etudiant)
+             .WithMany()
+             .HasForeignKey(p => p.EtudiantId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(p => p.MarquePar)
+             .WithMany()
+             .HasForeignKey(p => p.MarqueParId)
+             .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

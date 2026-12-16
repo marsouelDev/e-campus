@@ -48,7 +48,7 @@ public class InscriptionsController(ApplicationDbContext db, JournalService jour
     }
 
     [HttpPost("inscriptions")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<InscriptionResponse>> Create(InscriptionRequest req)
     {
         var etudiant = await db.StudentProfiles.AsNoTracking()
@@ -105,7 +105,7 @@ public class InscriptionsController(ApplicationDbContext db, JournalService jour
     }
 
     [HttpDelete("inscriptions/{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<IActionResult> Delete(int id)
     {
         var inscription = await db.Inscriptions

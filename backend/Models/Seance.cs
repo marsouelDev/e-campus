@@ -38,4 +38,8 @@ public class Seance
     public ICollection<Commentaire> Commentaires { get; set; } = [];
 
     public void MarquerCommeModifiee() => ModifieLe = DateTime.UtcNow;
+
+    public int? CreneauId { get; set; }
+
+    public Creneau? Creneau { get; set; }
 }

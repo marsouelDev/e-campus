@@ -9,7 +9,7 @@
 
 <PageTitle>Emploi du temps · e-Campus</PageTitle>
 
-<RoleGuard Roles="@AcademieRoles.Manage">
+<RoleGuard Roles="@AcademieRoles.ReadAll">
 
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <div class="me-auto">
@@ -19,9 +19,12 @@
         <button class="btn btn-outline-secondary" @onclick="LoadAsync">
             <Icon Name="refresh" Size="16" /> Actualiser
         </button>
-        <button class="btn btn-primary" @onclick="OpenCreate">
-            <Icon Name="plus" Size="16" /> Nouveau créneau
-        </button>
+        @if (CanEdit)
+        {
+            <button class="btn btn-primary" @onclick="OpenCreate">
+                <Icon Name="plus" Size="16" /> Nouveau créneau
+            </button>
+        }
     </div>
 
     <ul class="nav nav-tabs mb-3">
@@ -97,7 +100,7 @@
                         </div>
                     }
                     <div class="col-md-3 d-flex gap-2">
-                        @if (selClasse != "" && selAnnee != "")
+                        @if (CanEdit && selClasse != "" && selAnnee != "")
                         {
                             <button class="btn btn-success" disabled="@saving" @onclick="PublierAsync">
                                 @(saving ? "…" : "Publier (ET-03)")
@@ -111,7 +114,7 @@
             </div>
         </div>
 
-        @if (form is not null)
+        @if (CanEdit && form is not null)
         {
             <EditForm Model="form" OnValidSubmit="SaveAsync" class="card border-0 shadow-sm mb-3">
                 <div class="card-body">
@@ -171,7 +174,7 @@
             </EditForm>
         }
 
-        @if (ajustForm is not null && ajustCreneau is not null)
+        @if (CanAjuster && ajustForm is not null && ajustCreneau is not null)
         {
             <div class="card border-0 shadow-sm mb-3">
                 <div class="card-body">
@@ -308,15 +311,24 @@
                                                         </div>
                                                     }
                                                     <div class="mt-1 d-flex gap-1">
-                                                        <button class="btn btn-sm btn-outline-primary py-0 px-1"
-                                                                style="font-size:.7rem"
-                                                                @onclick="() => OpenEdit(cell)">Modifier</button>
-                                                        <button class="btn btn-sm btn-outline-warning py-0 px-1"
-                                                                style="font-size:.7rem"
-                                                                @onclick="() => OpenAjustement(cell)">Ajuster</button>
-                                                        <button class="btn btn-sm btn-outline-danger py-0 px-1"
-                                                                style="font-size:.7rem"
-                                                                @onclick="() => DeleteAsync(cell)">×</button>
+                                                        @if (CanEdit)
+                                                        {
+                                                            <button class="btn btn-sm btn-outline-primary py-0 px-1"
+                                                                    style="font-size:.7rem"
+                                                                    @onclick="() => OpenEdit(cell)">Modifier</button>
+                                                        }
+                                                        @if (CanAjuster)
+                                                        {
+                                                            <button class="btn btn-sm btn-outline-warning py-0 px-1"
+                                                                    style="font-size:.7rem"
+                                                                    @onclick="() => OpenAjustement(cell)">Ajuster</button>
+                                                        }
+                                                        @if (CanEdit)
+                                                        {
+                                                            <button class="btn btn-sm btn-outline-danger py-0 px-1"
+                                                                    style="font-size:.7rem"
+                                                                    @onclick="() => DeleteAsync(cell)">×</button>
+                                                        }
                                                     </div>
                                                 </div>
                                             }
@@ -389,7 +401,7 @@
     @* ---------- Indisponibilités (ET-04) ---------- *@
     @if (tab == "indisponibilites")
     {
-        @if (indispoForm is not null)
+        @if (CanAjuster && indispoForm is not null)
         {
             <div class="card border-0 shadow-sm mb-3">
                 <div class="card-body">
@@ -435,9 +447,12 @@
             <span class="fw-semibold align-self-center me-auto">
                 Indisponibilités signalées (@indisponibilites.Count)
             </span>
-            <button class="btn btn-primary" @onclick="() => indispoForm = new IndisponibiliteForm()">
-                <Icon Name="plus" Size="16" /> Nouvelle indisponibilité
-            </button>
+            @if (CanAjuster)
+            {
+                <button class="btn btn-primary" @onclick="() => indispoForm = new IndisponibiliteForm()">
+                    <Icon Name="plus" Size="16" /> Nouvelle indisponibilité
+                </button>
+            }
         </div>
 
         @if (loading)
@@ -481,7 +496,7 @@
                                     <td class="text-end text-nowrap pe-3">
                                         <button class="btn btn-sm btn-outline-info"
                                                 @onclick="() => VoirImpactAsync(i)">Voir l'impact</button>
-                                        @if (i.Statut == "Ouverte")
+                                        @if (CanEdit && i.Statut == "Ouverte")
                                         {
                                             <button class="btn btn-sm btn-outline-success"
                                                     @onclick="() => TraiterAsync(i)">Traiter</button>
@@ -556,6 +571,11 @@
 
     private Dictionary<string, List<Creneau>> cellulesCache =
         Jours.All.ToDictionary(j => j, j => new List<Creneau>());
+
+    private bool CanEdit => Session.User?.Role == AcademieRoles.Responsable;
+
+    private bool CanAjuster =>
+        Session.User?.Role is AcademieRoles.Responsable or AcademieRoles.Enseignant;
 
     protected override async Task OnInitializedAsync()
     {

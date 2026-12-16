@@ -27,7 +27,7 @@ public class MatieresController(ApplicationDbContext db, JournalService journal)
     }
 
     [HttpPost("unites-enseignement")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<UniteResponse>> CreateUnite(UniteRequest req)
     {
         var code = req.Code?.Trim().ToUpperInvariant() ?? "";
@@ -51,7 +51,7 @@ public class MatieresController(ApplicationDbContext db, JournalService journal)
     }
 
     [HttpPut("unites-enseignement/{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<UniteResponse>> UpdateUnite(int id, UniteRequest req)
     {
         var ue = await db.UnitesEnseignement.Include(u => u.Matieres).FirstOrDefaultAsync(u => u.Id == id);
@@ -80,7 +80,7 @@ public class MatieresController(ApplicationDbContext db, JournalService journal)
     }
 
     [HttpDelete("unites-enseignement/{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<IActionResult> DeleteUnite(int id)
     {
         var ue = await db.UnitesEnseignement.Include(u => u.Matieres).FirstOrDefaultAsync(u => u.Id == id);
@@ -114,7 +114,7 @@ public class MatieresController(ApplicationDbContext db, JournalService journal)
     }
 
     [HttpPost("matieres")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<MatiereResponse>> CreateMatiere(MatiereRequest req)
     {
         if (CheckMatiere(req) is { } err) return BadRequest(new { message = err });
@@ -147,7 +147,7 @@ public class MatieresController(ApplicationDbContext db, JournalService journal)
     }
 
     [HttpPut("matieres/{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<MatiereResponse>> UpdateMatiere(int id, MatiereRequest req)
     {
         if (CheckMatiere(req) is { } err) return BadRequest(new { message = err });
@@ -180,7 +180,7 @@ public class MatieresController(ApplicationDbContext db, JournalService journal)
     }
 
     [HttpDelete("matieres/{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<IActionResult> DeleteMatiere(int id)
     {
         var matiere = await db.Matieres.FindAsync(id);

@@ -94,7 +94,7 @@ public class EnseignementsController(ApplicationDbContext db, JournalService jou
     // ---------- Création / modification (PC-01, PC-02) ----------
 
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<EnseignementResponse>> Create(EnseignementRequest req)
     {
         if (Check(req) is { } err) return BadRequest(new { message = err });
@@ -144,7 +144,7 @@ public class EnseignementsController(ApplicationDbContext db, JournalService jou
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<EnseignementResponse>> Update(int id, EnseignementRequest req)
     {
         if (Check(req) is { } err) return BadRequest(new { message = err });
@@ -192,7 +192,7 @@ public class EnseignementsController(ApplicationDbContext db, JournalService jou
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<IActionResult> Delete(int id)
     {
         var enseignement = await db.Enseignements
@@ -222,7 +222,7 @@ public class EnseignementsController(ApplicationDbContext db, JournalService jou
     // ---------- Affectations (PC-03 à PC-05, RG-12) ----------
 
     [HttpPost("{id:int}/affectations")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<object>> AddAffectation(int id, AffectationRequest req)
     {
         var enseignement = await db.Enseignements
@@ -284,7 +284,7 @@ public class EnseignementsController(ApplicationDbContext db, JournalService jou
     }
 
     [HttpPut("affectations/{affectationId:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<AffectationResponse>> UpdateAffectation(int affectationId, AffectationRequest req)
     {
         var affectation = await db.Affectations
@@ -320,7 +320,7 @@ public class EnseignementsController(ApplicationDbContext db, JournalService jou
     }
 
     [HttpDelete("affectations/{affectationId:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<IActionResult> RemoveAffectation(int affectationId)
     {
         var affectation = await db.Affectations
@@ -363,7 +363,7 @@ public class EnseignementsController(ApplicationDbContext db, JournalService jou
     // ---------- Duplication d'année (PC-06) ----------
 
     [HttpPost("dupliquer")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<object>> Dupliquer([FromQuery] int source, [FromQuery] int cible)
     {
         if (source == cible)

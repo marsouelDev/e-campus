@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Backend.Models;
 
-// Rôles d'une affectation (RG-03, RG-12)
+// Rôles d'une affectation 
 public static class RolesAffectation
 {
     public const string Principal = "Principal";
@@ -11,8 +11,8 @@ public static class RolesAffectation
     public static readonly string[] All = [Principal, Remplacant];
 }
 
-// PC-01 : un enseignement associe une matière, une classe, une année et une
-// période (RG-03) et porte les volumes horaires prévus CM/TD/TP (PC-02).
+// un enseignement associe une matière, une classe, une année et une
+// période  et porte les volumes horaires prévus CM/TD/TP .
 public class Enseignement
 {
     public int Id { get; set; }

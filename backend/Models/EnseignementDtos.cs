@@ -13,7 +13,7 @@ public record EnseignementRequest(
 
 public record AffectationRequest(
     int EnseignantId,
-    string Role);   // Principal / Remplacant (RG-12)
+    string Role);   // Principal / Remplacant 
 
 public record AffectationResponse(
     int Id,

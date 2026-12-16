@@ -48,7 +48,7 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
     }
 
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<ClasseAcademiqueResponse>> Create(ClasseAcademiqueRequest req)
     {
         var code = req.Code?.Trim().ToUpperInvariant() ?? "";
@@ -90,7 +90,7 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
             AnneeAcademiqueId = req.AnneeAcademiqueId,
             Filiere = filiere?.Intitule,
             Niveau = niveau?.Intitule,
-            IsActive = true
+            IsActive = req.IsActive ?? true
         };
         db.Classes.Add(classe);
         await db.SaveChangesAsync();
@@ -104,7 +104,7 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<ClasseAcademiqueResponse>> Update(int id, ClasseAcademiqueRequest req)
     {
         var classe = await db.Classes
@@ -155,6 +155,7 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
         classe.AnneeAcademiqueId = req.AnneeAcademiqueId;
         classe.Filiere = filiere?.Intitule;
         classe.Niveau = niveau?.Intitule;
+        if (req.IsActive.HasValue) classe.IsActive = req.IsActive.Value;
         await db.SaveChangesAsync();
 
         await journal.LogAsync(User, "Modification", nameof(Classe), id,
@@ -164,7 +165,7 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<IActionResult> Delete(int id)
     {
         var classe = await db.Classes

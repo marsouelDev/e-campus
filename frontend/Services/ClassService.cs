@@ -37,5 +37,28 @@ public sealed class ClassService(ApiClient api)
     public Task DeleteAsync(int id) =>
         api.SendAsync<object>(HttpMethod.Delete, $"classes/{id}");
 
+    // ---------- e-Académie (api/v1/classes) : Filière / Niveau / Année ----------
+
+    public async Task<List<ClasseAcademique>> GetAllAcademiquesAsync(bool actives = false, int? annee = null) =>
+        await api.GetAsync<List<ClasseAcademique>>(
+            $"v1/classes?actives={actives.ToString().ToLowerInvariant()}" +
+            (annee.HasValue ? $"&annee={annee}" : "")) ?? [];
+
+    public Task<ClasseAcademique?> CreateAcademiqueAsync(ClasseAcademiqueForm form) =>
+        api.SendAsync<ClasseAcademique>(HttpMethod.Post, "v1/classes", AcademiqueBody(form));
+
+    public Task<ClasseAcademique?> UpdateAcademiqueAsync(int id, ClasseAcademiqueForm form) =>
+        api.SendAsync<ClasseAcademique>(HttpMethod.Put, $"v1/classes/{id}", AcademiqueBody(form));
+
+    public Task DeleteAcademiqueAsync(int id) =>
+        api.SendAsync<object>(HttpMethod.Delete, $"v1/classes/{id}");
+
+    private static object AcademiqueBody(ClasseAcademiqueForm f) => new
+    {
+        code = f.Code.Trim(), libelle = f.Libelle.Trim(),
+        filiereId = f.FiliereId, niveauId = f.NiveauId, anneeAcademiqueId = f.AnneeAcademiqueId,
+        isActive = f.IsActive
+    };
+
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

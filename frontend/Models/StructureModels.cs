@@ -121,11 +121,13 @@ public sealed class ClasseAcademiqueForm
     public int? FiliereId { get; set; }
     public int? NiveauId { get; set; }
     public int? AnneeAcademiqueId { get; set; }
+    public bool IsActive { get; set; } = true;
     public bool IsEdit => Id.HasValue;
     public static ClasseAcademiqueForm From(ClasseAcademique c) => new()
     {
         Id = c.Id, Code = c.Code, Libelle = c.Libelle,
-        FiliereId = c.FiliereId, NiveauId = c.NiveauId, AnneeAcademiqueId = c.AnneeAcademiqueId
+        FiliereId = c.FiliereId, NiveauId = c.NiveauId, AnneeAcademiqueId = c.AnneeAcademiqueId,
+        IsActive = c.IsActive
     };
 }
 

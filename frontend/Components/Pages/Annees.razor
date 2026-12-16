@@ -4,6 +4,8 @@
 
 <PageTitle>Années académiques · e-Campus</PageTitle>
 
+<RoleGuard Roles="@AcademieRoles.ReadAdminResponsable">
+
 @* ---------- En-tête ---------- *@
 <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
     <div class="me-auto">
@@ -12,7 +14,7 @@
             Créez, activez et clôturez les années ; découpez-les en périodes (semestres ou trimestres).
         </p>
     </div>
-    <AuthorizeView Roles="@AcademieRoles.Manage">
+    <AuthorizeView Roles="@AcademieRoles.Edit">
         <button class="btn btn-primary" @onclick="OpenCreate">+ Nouvelle année</button>
     </AuthorizeView>
 </div>
@@ -90,23 +92,28 @@ else
                                 <span class="badge @StatutsAnnee.Badge(a.Statut)">@StatutsAnnee.Label(a.Statut)</span>
                             </td>
                             <td class="text-end text-nowrap pe-3">
-                                <AuthorizeView Roles="@AcademieRoles.Manage">
-                                    @if (!a.EstCloturee)
-                                    {
-                                        <button class="btn btn-sm btn-outline-primary"
-                                                @onclick="() => OpenEdit(a)">Modifier</button>
-                                        @if (!a.EstActive)
+                                <AuthorizeView Roles="@AcademieRoles.Edit">
+                                    <Authorized>
+                                        @if (!a.EstCloturee)
                                         {
-                                            <button class="btn btn-sm btn-outline-success"
-                                                    @onclick="() => ActiverAsync(a)">Activer</button>
+                                            <button class="btn btn-sm btn-outline-primary"
+                                                    @onclick="() => OpenEdit(a)">Modifier</button>
+                                            @if (!a.EstActive)
+                                            {
+                                                <button class="btn btn-sm btn-outline-success"
+                                                        @onclick="() => ActiverAsync(a)">Activer</button>
+                                            }
+                                            <button class="btn btn-sm btn-outline-warning"
+                                                    @onclick="() => toClose = a">Clôturer</button>
                                         }
-                                        <button class="btn btn-sm btn-outline-warning"
-                                                @onclick="() => toClose = a">Clôturer</button>
-                                    }
-                                    else
-                                    {
+                                        else
+                                        {
+                                            <span class="text-muted small">Lecture seule</span>
+                                        }
+                                    </Authorized>
+                                    <NotAuthorized>
                                         <span class="text-muted small">Lecture seule</span>
-                                    }
+                                    </NotAuthorized>
                                 </AuthorizeView>
                             </td>
                         </tr>
@@ -120,7 +127,7 @@ else
                                         <span class="fw-semibold small text-uppercase text-muted me-auto">
                                             Périodes de @a.Libelle
                                         </span>
-                                        <AuthorizeView Roles="@AcademieRoles.Manage">
+                                        <AuthorizeView Roles="@AcademieRoles.Edit">
                                             @if (!a.EstCloturee)
                                             {
                                                 <button class="btn btn-sm btn-primary"
@@ -153,7 +160,7 @@ else
                                                             <td>@p.DateDebut.ToString("dd/MM/yyyy")</td>
                                                             <td>@p.DateFin.ToString("dd/MM/yyyy")</td>
                                                             <td class="text-end text-nowrap pe-3">
-                                                                <AuthorizeView Roles="@AcademieRoles.Manage">
+                                                                <AuthorizeView Roles="@AcademieRoles.Edit">
                                                                     @if (!a.EstCloturee)
                                                                     {
                                                                         <button class="btn btn-sm btn-outline-primary"
@@ -218,6 +225,8 @@ else
     Supprimer la période <b>@toDeletePeriode?.Item2.Libelle</b> de l'année
     <b>@toDeletePeriode?.Item1.Libelle</b> ?
 </ConfirmModal>
+
+</RoleGuard>
 
 @code {
     private List<Annee> annees = [];

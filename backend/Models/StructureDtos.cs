@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Backend.Models;
 
-// ---------- Structure pédagogique (SP-01 à SP-07) ----------
+//  Structure pédagogique 
 
 public record FiliereRequest(
     [Required, MaxLength(50)] string Code,
@@ -74,14 +74,15 @@ public record SalleResponse(int Id, string Code, int Capacite, string? Type, str
     public static SalleResponse From(Salle s) => new(s.Id, s.Code, s.Capacite, s.Type, s.Localisation, s.IsActive);
 }
 
-// ---------- Classes v1 (SP-02, RG-02) ----------
+//  Classes 
 
 public record ClasseAcademiqueRequest(
     [Required, MaxLength(50)] string Code,
     [Required, MaxLength(150)] string Libelle,
     int? FiliereId,
     int? NiveauId,
-    int? AnneeAcademiqueId);
+    int? AnneeAcademiqueId,
+    bool? IsActive);
 
 public record ClasseAcademiqueResponse(
     int Id,
@@ -104,7 +105,7 @@ public record ClasseAcademiqueResponse(
         c.IsActive, c.Etudiants.Count(e => e.User.IsActive));
 }
 
-// ---------- Inscriptions (SP-06, RG-11) ----------
+//  Inscriptions 
 
 public record InscriptionRequest(int EtudiantId, int ClasseId, int AnneeAcademiqueId);
 
@@ -128,7 +129,7 @@ public record InscriptionResponse(
         i.DateInscription);
 }
 
-// ---------- Enseignants (SP-05) ----------
+//  Enseignants 
 
 public record EnseignantRequest(
     [MaxLength(150)] string? Specialites,

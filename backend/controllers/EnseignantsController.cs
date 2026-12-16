@@ -51,7 +51,7 @@ public class EnseignantsController(ApplicationDbContext db, JournalService journ
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<EnseignantResponse>> Update(int id, EnseignantRequest req)
     {
         var t = await db.TeacherProfiles

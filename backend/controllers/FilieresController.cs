@@ -36,7 +36,7 @@ public class FilieresController(ApplicationDbContext db, JournalService journal)
     // ---------- Filières ----------
 
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<FiliereResponse>> Create(FiliereRequest req)
     {
         var code = req.Code?.Trim().ToUpperInvariant() ?? "";
@@ -58,7 +58,7 @@ public class FilieresController(ApplicationDbContext db, JournalService journal)
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<FiliereResponse>> Update(int id, FiliereRequest req)
     {
         var filiere = await db.Filieres.Include(f => f.Niveaux).FirstOrDefaultAsync(f => f.Id == id);
@@ -84,7 +84,7 @@ public class FilieresController(ApplicationDbContext db, JournalService journal)
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<IActionResult> Delete(int id)
     {
         var filiere = await db.Filieres.Include(f => f.Niveaux).FirstOrDefaultAsync(f => f.Id == id);
@@ -107,7 +107,7 @@ public class FilieresController(ApplicationDbContext db, JournalService journal)
     // ---------- Niveaux (SP-01) ----------
 
     [HttpPost("{id:int}/niveaux")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<FiliereResponse>> AddNiveau(int id, NiveauRequest req)
     {
         var filiere = await db.Filieres.Include(f => f.Niveaux).FirstOrDefaultAsync(f => f.Id == id);
@@ -131,7 +131,7 @@ public class FilieresController(ApplicationDbContext db, JournalService journal)
     }
 
     [HttpPut("niveaux/{niveauId:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<FiliereResponse>> UpdateNiveau(int niveauId, NiveauRequest req)
     {
         var niveau = await db.Niveaux.Include(n => n.Filiere).ThenInclude(f => f.Niveaux)
@@ -158,7 +158,7 @@ public class FilieresController(ApplicationDbContext db, JournalService journal)
     }
 
     [HttpDelete("niveaux/{niveauId:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<IActionResult> DeleteNiveau(int niveauId)
     {
         var niveau = await db.Niveaux.Include(n => n.Filiere).ThenInclude(f => f.Niveaux)

@@ -714,6 +714,45 @@ namespace Backend.Migrations
                     b.ToTable("PiecesJointes");
                 });
 
+            modelBuilder.Entity("Backend.Models.Presence", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EtudiantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("HeureMarquage")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("MarqueParId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Motif")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("SeanceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Statut")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EtudiantId");
+
+                    b.HasIndex("MarqueParId");
+
+                    b.HasIndex("SeanceId", "EtudiantId")
+                        .IsUnique();
+
+                    b.ToTable("Presences");
+                });
+
             modelBuilder.Entity("Backend.Models.Publication", b =>
                 {
                     b.Property<int>("Id")
@@ -880,6 +919,9 @@ namespace Backend.Migrations
                     b.Property<DateTime>("CreeLe")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int?>("CreneauId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("Date")
                         .HasColumnType("datetime(6)");
 
@@ -906,6 +948,8 @@ namespace Backend.Migrations
                         .HasColumnType("longtext");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreneauId");
 
                     b.HasIndex("ClasseId", "Date");
 
@@ -1358,6 +1402,33 @@ namespace Backend.Migrations
                     b.Navigation("Publication");
                 });
 
+            modelBuilder.Entity("Backend.Models.Presence", b =>
+                {
+                    b.HasOne("Backend.Models.User", "Etudiant")
+                        .WithMany()
+                        .HasForeignKey("EtudiantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Models.User", "MarquePar")
+                        .WithMany()
+                        .HasForeignKey("MarqueParId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Models.Seance", "Seance")
+                        .WithMany()
+                        .HasForeignKey("SeanceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Etudiant");
+
+                    b.Navigation("MarquePar");
+
+                    b.Navigation("Seance");
+                });
+
             modelBuilder.Entity("Backend.Models.Publication", b =>
                 {
                     b.HasOne("Backend.Models.User", "Auteur")
@@ -1396,6 +1467,10 @@ namespace Backend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Backend.Models.Creneau", "Creneau")
+                        .WithMany()
+                        .HasForeignKey("CreneauId");
+
                     b.HasOne("Backend.Models.User", "Enseignant")
                         .WithMany()
                         .HasForeignKey("EnseignantId")
@@ -1403,6 +1478,8 @@ namespace Backend.Migrations
                         .IsRequired();
 
                     b.Navigation("Classe");
+
+                    b.Navigation("Creneau");
 
                     b.Navigation("Enseignant");
                 });

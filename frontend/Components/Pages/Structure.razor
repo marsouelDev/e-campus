@@ -8,7 +8,7 @@
 
 <PageTitle>Structure pédagogique · e-Campus</PageTitle>
 
-<RoleGuard Roles="@AcademieRoles.Manage">
+<RoleGuard Roles="@AcademieRoles.ReadAdminResponsable">
 
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <div class="me-auto">
@@ -53,7 +53,7 @@
         @* ================= FILIÈRES & NIVEAUX (SP-01) ================= *@
         @if (tab == "filieres")
         {
-            @if (filiereForm is not null)
+            @if (CanEdit && filiereForm is not null)
             {
                 <EditForm Model="filiereForm" OnValidSubmit="SaveFiliere" class="card border-0 shadow-sm mb-3">
                     <div class="card-body">
@@ -87,9 +87,12 @@
             <div class="d-flex gap-2 mb-3">
                 <input class="form-control" style="max-width:320px" placeholder="Rechercher une filière…"
                        @bind="search" @bind:event="oninput" />
-                <button class="btn btn-primary ms-auto" @onclick="() => filiereForm = new FiliereForm()">
-                    <Icon Name="plus" Size="18" /> Nouvelle filière
-                </button>
+                @if (CanEdit)
+                {
+                    <button class="btn btn-primary ms-auto" @onclick="() => filiereForm = new FiliereForm()">
+                        <Icon Name="plus" Size="18" /> Nouvelle filière
+                    </button>
+                }
             </div>
 
             <div class="card border-0 shadow-sm">
@@ -115,18 +118,21 @@
                                         </button>
                                     </td>
                                     <td class="text-end text-nowrap pe-3">
-                                        <button class="btn btn-sm btn-outline-primary"
-                                                @onclick="() => filiereForm = FiliereForm.From(f)">Modifier</button>
-                                        <button class="btn btn-sm btn-outline-success"
-                                                @onclick="() => niveauForm = NiveauForm.Create(f.Id)">+ Niveau</button>
-                                        <button class="btn btn-sm btn-outline-danger"
-                                                @onclick="() => DeleteFiliere(f)">Supprimer</button>
+                                        @if (CanEdit)
+                                        {
+                                            <button class="btn btn-sm btn-outline-primary"
+                                                    @onclick="() => filiereForm = FiliereForm.From(f)">Modifier</button>
+                                            <button class="btn btn-sm btn-outline-success"
+                                                    @onclick="() => niveauForm = NiveauForm.Create(f.Id)">+ Niveau</button>
+                                            <button class="btn btn-sm btn-outline-danger"
+                                                    @onclick="() => DeleteFiliere(f)">Supprimer</button>
+                                        }
                                     </td>
                                 </tr>
 
                                 @if (expandedFiliere == f.Id)
                                 {
-                                    @if (niveauForm is not null && niveauForm.FiliereId == f.Id)
+                                    @if (CanEdit && niveauForm is not null && niveauForm.FiliereId == f.Id)
                                     {
                                         <tr>
                                             <td colspan="4" class="bg-light">
@@ -160,10 +166,13 @@
                                             <td class="ps-4 text-muted">@n.Code</td>
                                             <td class="ps-3">@n.Intitule</td>
                                             <td colspan="2" class="text-end text-nowrap pe-3">
-                                                <button class="btn btn-sm btn-outline-primary"
-                                                        @onclick="() => niveauForm = NiveauForm.From(n)">Modifier</button>
-                                                <button class="btn btn-sm btn-outline-danger"
-                                                        @onclick="() => DeleteNiveau(n, f)">Supprimer</button>
+                                                @if (CanEdit)
+                                                {
+                                                    <button class="btn btn-sm btn-outline-primary"
+                                                            @onclick="() => niveauForm = NiveauForm.From(n)">Modifier</button>
+                                                    <button class="btn btn-sm btn-outline-danger"
+                                                            @onclick="() => DeleteNiveau(n, f)">Supprimer</button>
+                                                }
                                             </td>
                                         </tr>
                                     }
@@ -186,7 +195,7 @@
         @* ================= UE & MATIÈRES (SP-03) ================= *@
         @if (tab == "unites")
         {
-            @if (uniteForm is not null)
+            @if (CanEdit && uniteForm is not null)
             {
                 <EditForm Model="uniteForm" OnValidSubmit="SaveUnite" class="card border-0 shadow-sm mb-3">
                     <div class="card-body">
@@ -208,7 +217,7 @@
                 </EditForm>
             }
 
-            @if (matiereForm is not null)
+            @if (CanEdit && matiereForm is not null)
             {
                 <EditForm Model="matiereForm" OnValidSubmit="SaveMatiere" class="card border-0 shadow-sm mb-3">
                     <div class="card-body">
@@ -244,12 +253,15 @@
 
             <div class="d-flex gap-2 mb-3">
                 <span class="fw-semibold">Unités d'enseignement</span>
-                <button class="btn btn-sm btn-primary ms-auto" @onclick="() => uniteForm = new UniteForm()">
-                    <Icon Name="plus" Size="16" /> Nouvelle UE
-                </button>
-                <button class="btn btn-sm btn-outline-primary" @onclick="() => matiereForm = new MatiereForm()">
-                    <Icon Name="plus" Size="16" /> Nouvelle matière
-                </button>
+                @if (CanEdit)
+                {
+                    <button class="btn btn-sm btn-primary ms-auto" @onclick="() => uniteForm = new UniteForm()">
+                        <Icon Name="plus" Size="16" /> Nouvelle UE
+                    </button>
+                    <button class="btn btn-sm btn-outline-primary" @onclick="() => matiereForm = new MatiereForm()">
+                        <Icon Name="plus" Size="16" /> Nouvelle matière
+                    </button>
+                }
             </div>
 
             <div class="row g-3">
@@ -268,8 +280,11 @@
                                             </td>
                                             <td><span class="badge text-bg-light border">@u.CreditsECTS</span></td>
                                             <td class="text-end text-nowrap pe-3">
-                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => uniteForm = UniteForm.From(u)">Modifier</button>
-                                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteUnite(u)">Supprimer</button>
+                                                @if (CanEdit)
+                                                {
+                                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => uniteForm = UniteForm.From(u)">Modifier</button>
+                                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteUnite(u)">Supprimer</button>
+                                                }
                                             </td>
                                         </tr>
                                     }
@@ -300,8 +315,11 @@
                                             <td class="small">@(m.Unite ?? "—")</td>
                                             <td class="text-center small text-nowrap">@m.VolumeHoraireCM/@m.VolumeHoraireTD/@m.VolumeHoraireTP h</td>
                                             <td class="text-end text-nowrap pe-3">
-                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => matiereForm = MatiereForm.From(m)">Modifier</button>
-                                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteMatiere(m)">Supprimer</button>
+                                                @if (CanEdit)
+                                                {
+                                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => matiereForm = MatiereForm.From(m)">Modifier</button>
+                                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteMatiere(m)">Supprimer</button>
+                                                }
                                             </td>
                                         </tr>
                                     }
@@ -320,7 +338,7 @@
         @* ================= SALLES (SP-04) ================= *@
         @if (tab == "salles")
         {
-            @if (salleForm is not null)
+            @if (CanEdit && salleForm is not null)
             {
                 <EditForm Model="salleForm" OnValidSubmit="SaveSalle" class="card border-0 shadow-sm mb-3">
                     <div class="card-body">
@@ -346,9 +364,12 @@
 
             <div class="d-flex mb-3">
                 <span class="fw-semibold align-self-center">Salles (@salles.Count)</span>
-                <button class="btn btn-primary ms-auto" @onclick="() => salleForm = new SalleForm()">
-                    <Icon Name="plus" Size="18" /> Nouvelle salle
-                </button>
+                @if (CanEdit)
+                {
+                    <button class="btn btn-primary ms-auto" @onclick="() => salleForm = new SalleForm()">
+                        <Icon Name="plus" Size="18" /> Nouvelle salle
+                    </button>
+                }
             </div>
 
             <div class="card border-0 shadow-sm">
@@ -379,8 +400,11 @@
                                         }
                                     </td>
                                     <td class="text-end text-nowrap pe-3">
-                                        <button class="btn btn-sm btn-outline-primary" @onclick="() => salleForm = SalleForm.From(s)">Modifier</button>
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteSalle(s)">Supprimer</button>
+                                        @if (CanEdit)
+                                        {
+                                            <button class="btn btn-sm btn-outline-primary" @onclick="() => salleForm = SalleForm.From(s)">Modifier</button>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteSalle(s)">Supprimer</button>
+                                        }
                                     </td>
                                 </tr>
                             }
@@ -397,7 +421,7 @@
         @* ================= CLASSES (SP-02, RG-02) ================= *@
         @if (tab == "classes")
         {
-            @if (classeForm is not null)
+            @if (CanEdit && classeForm is not null)
             {
                 <EditForm Model="classeForm" OnValidSubmit="SaveClasse" class="card border-0 shadow-sm mb-3">
                     <div class="card-body">
@@ -444,9 +468,12 @@
 
             <div class="d-flex mb-3">
                 <span class="fw-semibold align-self-center">Classes (@classes.Count)</span>
-                <button class="btn btn-primary ms-auto" @onclick="() => classeForm = new ClasseAcademiqueForm()">
-                    <Icon Name="plus" Size="18" /> Nouvelle classe
-                </button>
+                @if (CanEdit)
+                {
+                    <button class="btn btn-primary ms-auto" @onclick="() => classeForm = new ClasseAcademiqueForm()">
+                        <Icon Name="plus" Size="18" /> Nouvelle classe
+                    </button>
+                }
             </div>
 
             <div class="card border-0 shadow-sm">
@@ -469,8 +496,11 @@
                                     <td>@(c.Annee ?? "—")</td>
                                     <td class="text-center"><span class="badge rounded-pill text-bg-light border">@c.NbEtudiants</span></td>
                                     <td class="text-end text-nowrap pe-3">
-                                        <button class="btn btn-sm btn-outline-primary" @onclick="() => classeForm = ClasseAcademiqueForm.From(c)">Modifier</button>
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteClasse(c)">Supprimer</button>
+                                        @if (CanEdit)
+                                        {
+                                            <button class="btn btn-sm btn-outline-primary" @onclick="() => classeForm = ClasseAcademiqueForm.From(c)">Modifier</button>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteClasse(c)">Supprimer</button>
+                                        }
                                     </td>
                                 </tr>
                             }
@@ -524,12 +554,15 @@
             else
             {
                 <div class="d-flex gap-2 mb-3">
-                    <button class="btn btn-primary" @onclick="() => OpenInscription()">
-                        <Icon Name="plus" Size="18" /> Inscrire un étudiant
-                    </button>
+                    @if (CanEdit)
+                    {
+                        <button class="btn btn-primary" @onclick="() => OpenInscription()">
+                            <Icon Name="plus" Size="18" /> Inscrire un étudiant
+                        </button>
+                    }
                 </div>
 
-                @if (inscriptionForm is not null)
+                @if (CanEdit && inscriptionForm is not null)
                 {
                     <div class="card border-0 shadow-sm mb-3">
                         <div class="card-body">
@@ -575,7 +608,10 @@
                                         <td>@i.Classe</td>
                                         <td>@i.Annee</td>
                                         <td class="text-end pe-3">
-                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteInscription(i)">Désinscrire</button>
+                                            @if (CanEdit)
+                                            {
+                                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteInscription(i)">Désinscrire</button>
+                                            }
                                         </td>
                                     </tr>
                                 }
@@ -596,6 +632,8 @@
     private string tab = "filieres";
     private bool loading = true;
     private string? loadError;
+
+    private bool CanEdit => Session.User?.Role == AcademieRoles.Responsable;
 
     private List<Filiere> filieres = [];
     private List<Unite> unites = [];

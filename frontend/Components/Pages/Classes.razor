@@ -1,6 +1,8 @@
 @page "/classes"
 @using System.Net
 @inject ClassService ClassApi
+@inject StructureService StructApi
+@inject AnneeAcademieService AnneeApi
 @inject ToastService Toast
 @inject AuthSession Session
 @inject NavigationManager Nav
@@ -426,11 +428,14 @@
         <div class="cl-head">
             <div>
                 <div class="cl-title">Gestion des classes</div>
-                <div class="cl-subtitle">Gérez les classes de l'établissement et activez ou désactivez-les.</div>
+                <div class="cl-subtitle">Gérez les classes de l'établissement (filière, niveau, année) et activez ou désactivez-les.</div>
             </div>
-            <button type="button" class="cl-btn-primary" @onclick="OpenCreate">
-                <Icon Name="plus" Size="16" /> Nouvelle classe
-            </button>
+            @if (CanEdit)
+            {
+                <button type="button" class="cl-btn-primary" @onclick="OpenCreate">
+                    <Icon Name="plus" Size="16" /> Nouvelle classe
+                </button>
+            }
         </div>
 
         @if (loadError is not null)
@@ -514,6 +519,7 @@
                                 <th>Libellé</th>
                                 <th>Niveau</th>
                                 <th>Filière</th>
+                                <th>Année</th>
                                 <th class="c">Étudiants</th>
                                 <th>Statut</th>
                                 <th class="c">Activation</th>
@@ -528,6 +534,7 @@
                                     <td class="cl-strong">@c.Libelle</td>
                                     <td class="cl-muted">@(c.Niveau ?? "—")</td>
                                     <td class="cl-muted">@(c.Filiere ?? "—")</td>
+                                    <td class="cl-muted">@(c.Annee ?? "—")</td>
                                     <td class="c"><span class="cl-count">@c.NbEtudiants</span></td>
                                     <td>
                                         @if (c.IsActive)
@@ -540,29 +547,45 @@
                                         }
                                     </td>
                                     <td class="c">
-                                        <button type="button" class="cl-icon cl-toggle @(c.IsActive ? "on" : "")"
-                                                title="@(c.IsActive ? "Désactiver" : "Réactiver")"
-                                                aria-label="@(c.IsActive ? "Désactiver" : "Réactiver") la classe @c.Code"
-                                                @onclick="() => ToggleActiveAsync(c)">
-                                            <Icon Name="@(c.IsActive ? "check-circle" : "circle")" Size="20" />
-                                        </button>
-                                    </td>
-                                    <td class="r">
-                                        <button type="button" class="cl-icon" title="Modifier" aria-label="Modifier"
-                                                @onclick="() => OpenEdit(c)">
-                                            <Icon Name="edit" Size="17" />
-                                        </button>
-                                        @if (c.NbEtudiants == 0)
+                                        @if (CanEdit)
                                         {
-                                            <button type="button" class="cl-icon danger" title="Supprimer" aria-label="Supprimer"
-                                                    @onclick="() => toDelete = c">
-                                                <Icon Name="trash" Size="17" />
+                                            <button type="button" class="cl-icon cl-toggle @(c.IsActive ? "on" : "")"
+                                                    title="@(c.IsActive ? "Désactiver" : "Réactiver")"
+                                                    aria-label="@(c.IsActive ? "Désactiver" : "Réactiver") la classe @c.Code"
+                                                    @onclick="() => ToggleActiveAsync(c)">
+                                                <Icon Name="@(c.IsActive ? "check-circle" : "circle")" Size="20" />
                                             </button>
                                         }
                                         else
                                         {
-                                            <span class="cl-icon locked"
-                                                  title="Suppression impossible : des étudiants sont dans cette classe">
+                                            <Icon Name="@(c.IsActive ? "check-circle" : "circle")" Size="20" />
+                                        }
+                                    </td>
+                                    <td class="r">
+                                        @if (CanEdit)
+                                        {
+                                            <button type="button" class="cl-icon" title="Modifier" aria-label="Modifier"
+                                                    @onclick="() => OpenEdit(c)">
+                                                <Icon Name="edit" Size="17" />
+                                            </button>
+                                            @if (c.NbEtudiants == 0)
+                                            {
+                                                <button type="button" class="cl-icon danger" title="Supprimer" aria-label="Supprimer"
+                                                        @onclick="() => toDelete = c">
+                                                    <Icon Name="trash" Size="17" />
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <span class="cl-icon locked"
+                                                      title="Suppression impossible : des étudiants sont dans cette classe">
+                                                    <Icon Name="lock" Size="17" />
+                                                </span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="cl-icon locked" title="Lecture seule">
                                                 <Icon Name="lock" Size="17" />
                                             </span>
                                         }
@@ -573,7 +596,7 @@
                             @if (rows.Count == 0)
                             {
                                 <tr>
-                                    <td colspan="8" class="cl-empty">Aucune classe trouvée.</td>
+                                    <td colspan="9" class="cl-empty">Aucune classe trouvée.</td>
                                 </tr>
                             }
                         </tbody>
@@ -608,7 +631,8 @@
 
 @if (form is not null)
 {
-    <ClassFormModal Form="form" Busy="saving" Error="@formError" OnSave="SaveAsync" OnCancel="CloseForm" />
+    <ClassFormModal Form="form" Filieres="filieres" Annees="annees" Busy="saving" Error="@formError"
+                    OnSave="SaveAsync" OnCancel="CloseForm" />
 }
 
 <ConfirmModal Show="@(toDelete is not null)" Title="Supprimer la classe" ConfirmText="Supprimer" Busy="busyAction"
@@ -621,12 +645,16 @@
     private const int PageSize = 8;
 
     private static readonly string[] Columns =
-        ["Code", "Libellé", "Niveau", "Filière", "Étudiants", "Statut", "Activation", "Actions"];
-    private static readonly int[] SkelWidths = [70, 85, 55, 75, 60, 90, 50];
+        ["Code", "Libellé", "Niveau", "Filière", "Année", "Étudiants", "Statut", "Activation", "Actions"];
+    private static readonly int[] SkelWidths = [70, 85, 55, 75, 65, 60, 90, 50];
 
-    private List<ClasseResponse> classes = [];
+    private List<ClasseAcademique> classes = [];
+    private List<Filiere> filieres = [];
+    private List<Annee> annees = [];
     private bool loading = true;
     private string? loadError;
+
+    private bool CanEdit => Session.User?.Role == AcademieRoles.Responsable;
 
     // Filtres : on revient à la page 1 dès qu'un filtre change
     private int page = 1;
@@ -635,16 +663,16 @@
     private string Search { get => search; set { search = value; page = 1; } }
     private string StatusFilter { get => statusFilter; set { statusFilter = value; page = 1; } }
 
-    private ClassForm? form;
+    private ClasseAcademiqueForm? form;
     private bool saving;
     private string? formError;
 
-    private ClasseResponse? toDelete;
+    private ClasseAcademique? toDelete;
     private bool busyAction;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
-    private List<ClasseResponse> FilteredClasses()
+    private List<ClasseAcademique> FilteredClasses()
     {
         var q = search.Trim();
         return classes
@@ -657,7 +685,8 @@
             .Where(c => q == ""
                 || c.Code.Contains(q, StringComparison.OrdinalIgnoreCase)
                 || c.Libelle.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || (c.Filiere?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))
+                || (c.Filiere?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (c.Annee?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))
             .ToList();
     }
 
@@ -678,7 +707,13 @@
         loadError = null;
         try
         {
-            classes = await ClassApi.GetAllAsync(actives: false);
+            classes = await ClassApi.GetAllAcademiquesAsync(actives: false);
+
+            if (CanEdit)
+            {
+                filieres = await StructApi.GetFilieresAsync();
+                annees = await AnneeApi.GetAllAsync();
+            }
         }
         catch (ApiException e)
         {
@@ -701,13 +736,16 @@
     private void OpenCreate()
     {
         formError = null;
-        form = new ClassForm();
+        form = new ClasseAcademiqueForm
+        {
+            AnneeAcademiqueId = annees.FirstOrDefault(a => a.EstActive)?.Id
+        };
     }
 
-    private void OpenEdit(ClasseResponse c)
+    private void OpenEdit(ClasseAcademique c)
     {
         formError = null;
-        form = ClassForm.From(c);
+        form = ClasseAcademiqueForm.From(c);
     }
 
     private void CloseForm() => form = null;
@@ -721,12 +759,12 @@
         {
             if (form.IsEdit)
             {
-                await ClassApi.UpdateAsync(form.Id!.Value, form);
+                await ClassApi.UpdateAcademiqueAsync(form.Id!.Value, form);
                 Toast.Success($"La classe « {form.Code} » a été modifiée.");
             }
             else
             {
-                await ClassApi.CreateAsync(form);
+                await ClassApi.CreateAcademiqueAsync(form);
                 Toast.Success($"La classe « {form.Code} » a été créée.");
             }
             form = null;
@@ -742,13 +780,13 @@
         }
     }
 
-    private async Task ToggleActiveAsync(ClasseResponse c)
+    private async Task ToggleActiveAsync(ClasseAcademique c)
     {
-        var edit = ClassForm.From(c);
+        var edit = ClasseAcademiqueForm.From(c);
         edit.IsActive = !c.IsActive;
         try
         {
-            await ClassApi.UpdateAsync(c.Id, edit);
+            await ClassApi.UpdateAcademiqueAsync(c.Id, edit);
             Toast.Success($"La classe « {c.Code} » est maintenant {(edit.IsActive ? "active" : "inactive")}.");
             await LoadAsync(silent: true);
         }
@@ -764,7 +802,7 @@
         busyAction = true;
         try
         {
-            await ClassApi.DeleteAsync(toDelete.Id);
+            await ClassApi.DeleteAcademiqueAsync(toDelete.Id);
             Toast.Success($"La classe « {toDelete.Code} » a été supprimée.");
             toDelete = null;
             await LoadAsync(silent: true);

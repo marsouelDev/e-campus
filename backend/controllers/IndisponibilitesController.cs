@@ -77,7 +77,7 @@ public class IndisponibilitesController(ApplicationDbContext db, JournalService 
     }
 
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable},{Roles.Enseignant}")]
+    [Authorize(Roles = $"{Roles.Responsable},{Roles.Enseignant}")]
     public async Task<ActionResult<IndisponibiliteResponse>> Create(IndisponibiliteRequest req)
     {
         if (req.DateFin < req.DateDebut)
@@ -120,7 +120,7 @@ public class IndisponibilitesController(ApplicationDbContext db, JournalService 
 
     // Clôture d'une indisponibilité après traitement (CU-A07)
     [HttpPost("{id:int}/traiter")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<IndisponibiliteResponse>> Traiter(int id)
     {
         var indispo = await db.Indisponibilites

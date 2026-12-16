@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Backend.Models;
 
-// --- Structure pédagogique (SP-01 à SP-04, CDC §7.1) ---
+//  Structure pédagogique 
 
 public class Filiere
 {
@@ -63,11 +63,11 @@ public class Matiere
     [Required, MaxLength(200)]
     public string Intitule { get; set; } = string.Empty;
 
-    // Une matière peut être rattachée à une UE (SP-03)
+    // Une matière peut être rattachée à une UE
     public int? UniteEnseignementId { get; set; }
     public UniteEnseignement? UniteEnseignement { get; set; }
 
-    // Volumes horaires prévus en heures (PC-02)
+    // Volumes horaires prévus en heures 
     public int VolumeHoraireCM { get; set; }
     public int VolumeHoraireTD { get; set; }
     public int VolumeHoraireTP { get; set; }
@@ -85,7 +85,7 @@ public class Salle
     public int Capacite { get; set; }
 
     [MaxLength(50)]
-    public string? Type { get; set; }            // Salle, Amphithéâtre, Laboratoire…
+    public string? Type { get; set; } 
 
     [MaxLength(150)]
     public string? Localisation { get; set; }
@@ -94,7 +94,7 @@ public class Salle
 }
 
 // Inscription d'un étudiant à une classe pour une année (SP-06).
-// RG-11 : un étudiant appartient à une seule classe par année académique.
+//  un étudiant appartient à une seule classe par année académique.
 public class Inscription
 {
     public int Id { get; set; }

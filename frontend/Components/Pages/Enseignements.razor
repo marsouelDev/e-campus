@@ -8,7 +8,7 @@
 
 <PageTitle>Enseignements · e-Campus</PageTitle>
 
-<RoleGuard Roles="@AcademieRoles.Manage">
+<RoleGuard Roles="@AcademieRoles.ReadAll">
 
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <div class="me-auto">
@@ -18,15 +18,18 @@
         <button class="btn btn-outline-secondary" @onclick="LoadAsync">
             <Icon Name="refresh" Size="16" /> Actualiser
         </button>
-        <button class="btn btn-outline-primary" @onclick="() => duplication = true">
-            <Icon Name="copy" Size="16" /> Dupliquer l'année
-        </button>
-        <button class="btn btn-primary" @onclick="OpenCreate">
-            <Icon Name="plus" Size="16" /> Nouvel enseignement
-        </button>
+        @if (CanEdit)
+        {
+            <button class="btn btn-outline-primary" @onclick="() => duplication = true">
+                <Icon Name="copy" Size="16" /> Dupliquer l'année
+            </button>
+            <button class="btn btn-primary" @onclick="OpenCreate">
+                <Icon Name="plus" Size="16" /> Nouvel enseignement
+            </button>
+        }
     </div>
 
-    @if (duplication)
+    @if (CanEdit && duplication)
     {
         <div class="card border-0 shadow-sm mb-3">
             <div class="card-body">
@@ -72,7 +75,7 @@
         </div>
     }
 
-    @if (form is not null)
+    @if (CanEdit && form is not null)
     {
         <EditForm Model="form" OnValidSubmit="SaveAsync" class="card border-0 shadow-sm mb-3">
             <div class="card-body">
@@ -241,10 +244,16 @@
                                     <span class="badge rounded-pill @(e.NbRessources > 0 ? "text-bg-info" : "text-bg-secondary")">@e.NbRessources</span>
                                 </td>
                                 <td class="text-end text-nowrap pe-3">
-                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEdit(e)">Modifier</button>
-                                    <button class="btn btn-sm btn-outline-success" @onclick="() => OpenAffectations(e)">Affectations</button>
+                                    @if (CanEdit)
+                                    {
+                                        <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEdit(e)">Modifier</button>
+                                        <button class="btn btn-sm btn-outline-success" @onclick="() => OpenAffectations(e)">Affectations</button>
+                                    }
                                     <button class="btn btn-sm btn-outline-secondary" @onclick='() => Nav.NavigateTo($"enseignement/{e.Id}")'>Fiche</button>
-                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(e)">Supprimer</button>
+                                    @if (CanEdit)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(e)">Supprimer</button>
+                                    }
                                 </td>
                             </tr>
                         }
@@ -259,7 +268,7 @@
     }
 
     @* ---------- Modale affectations (PC-03, PC-04) ---------- *@
-    @if (selected is not null)
+    @if (CanEdit && selected is not null)
     {
         <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,.35)">
             <div class="modal-dialog modal-lg">
@@ -377,6 +386,8 @@
     private Enseignement? selected;
     private int newAffectEnseignant;
     private string newAffectRole = "Principal";
+
+    private bool CanEdit => Session.User?.Role == AcademieRoles.Responsable;
 
     private KeyValuePair<string, string>? charge;
 

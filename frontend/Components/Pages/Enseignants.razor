@@ -6,7 +6,7 @@
 
 <PageTitle>Enseignants · e-Campus</PageTitle>
 
-<RoleGuard Roles="@AcademieRoles.Manage">
+<RoleGuard Roles="@AcademieRoles.ReadAdminResponsable">
 
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <div class="me-auto">
@@ -39,7 +39,7 @@
         </div>
     </div>
 
-    @if (form is not null)
+    @if (CanEdit && form is not null)
     {
         <EditForm Model="form" OnValidSubmit="SaveAsync" class="card border-0 shadow-sm mb-3">
             <div class="card-body">
@@ -160,7 +160,10 @@
                                     <span class="badge rounded-pill text-bg-light border">@t.NbEnseignements</span>
                                 </td>
                                 <td class="text-end text-nowrap pe-3">
-                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEdit(t)">Modifier</button>
+                                    @if (CanEdit)
+                                    {
+                                        <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEdit(t)">Modifier</button>
+                                    }
                                     <button class="btn btn-sm btn-outline-info" @onclick="() => LoadCharge(t)">Charge</button>
                                 </td>
                             </tr>
@@ -193,6 +196,8 @@
     private string? formError;
 
     private ChargeView? charge;
+
+    private bool CanEdit => Session.User?.Role == AcademieRoles.Responsable;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 

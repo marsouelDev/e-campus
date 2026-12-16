@@ -110,7 +110,8 @@ public sealed class StructureService(ApiClient api)
     private static object Body(ClasseAcademiqueForm f) => new
     {
         code = f.Code.Trim(), libelle = f.Libelle.Trim(),
-        filiereId = f.FiliereId, niveauId = f.NiveauId, anneeAcademiqueId = f.AnneeAcademiqueId
+        filiereId = f.FiliereId, niveauId = f.NiveauId, anneeAcademiqueId = f.AnneeAcademiqueId,
+        isActive = f.IsActive
     };
 
     // ---------- Inscriptions (SP-06, RG-11) ----------

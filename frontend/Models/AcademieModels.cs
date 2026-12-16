@@ -8,6 +8,21 @@ public static class AcademieRoles
 {
     public const string Admin = "Admin";
     public const string Responsable = "ResponsableAcademique";
+    public const string Enseignant = "Enseignant";
+    public const string Etudiant = "Etudiant";
+
+    // Lecture des pages du module e-Académie
+    public const string ReadAll = "Admin,ResponsableAcademique,Enseignant,Etudiant";
+    public const string ReadAdminResponsable = "Admin,ResponsableAcademique";
+
+    // Actions (création / modification / suppression) : Responsable uniquement
+    public const string Edit = "ResponsableAcademique";
+
+    // Emploi du temps : le Responsable gère les créneaux, l'Enseignant peut
+    // créer des ajustements et signaler des indisponibilités.
+    public const string EdtActions = "ResponsableAcademique,Enseignant";
+
+    // Conservé pour compatibilité
     public const string Manage = "Admin,ResponsableAcademique";
 }
 

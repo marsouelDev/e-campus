@@ -7,8 +7,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Controllers;
 
-// ET-01 à ET-08 : emplois du temps hebdomadaires, détection de conflits
-// (RG-04 à RG-07), publication et ajustements tracés (RG-08).
 [ApiController]
 [Route("api/v1/emplois-du-temps")]
 [Authorize]
@@ -26,7 +24,6 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
         return tracking ? q : q.AsNoTracking();
     }
 
-    // ---------- Consultation (ET-07 : par classe, enseignant ou salle) ----------
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<CreneauResponse>>> GetAll(
@@ -88,10 +85,9 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
         return Ok(list.Select(AjustementResponse.From));
     }
 
-    // ---------- Création d'un créneau (ET-01, ET-02) ----------
 
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<CreneauResponse>> Create(CreneauRequest req)
     {
         var ens = await ChargerEnseignement(req.EnseignementId);
@@ -137,10 +133,9 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
         return Ok(CreneauResponse.From(created));
     }
 
-    // ---------- Modification (RG-08 : tracée si l'EDT est publié) ----------
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<CreneauResponse>> Update(int id, CreneauRequest req)
     {
         var creneau = await Full(db, tracking: true).FirstOrDefaultAsync(c => c.Id == id);
@@ -212,7 +207,7 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<IActionResult> Delete(int id)
     {
         var creneau = await Full(db, tracking: true).FirstOrDefaultAsync(c => c.Id == id);
@@ -235,10 +230,10 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
         return NoContent();
     }
 
-    // ---------- Publication (ET-03) ----------
+    //  Publication 
 
     [HttpPost("publier")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<object>> Publier([FromQuery] int classe, [FromQuery] int annee)
     {
         var liste = await db.Creneaux
@@ -266,7 +261,7 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
     }
 
     [HttpPost("depublier")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = Roles.Responsable)]
     public async Task<ActionResult<object>> Depublier([FromQuery] int classe, [FromQuery] int annee)
     {
         var liste = await db.Creneaux
@@ -289,10 +284,10 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
         return Ok(new { depublies = liste.Count, message = "Publication retirée." });
     }
 
-    // ---------- Ajustements : report, remplacement, changement de salle (ET-05) ----------
+    //  Ajustements  report, remplacement, changement de salle 
 
     [HttpPost("{id:int}/ajuster")]
-    [Authorize(Roles = $"{Roles.Admin},{Roles.Responsable}")]
+    [Authorize(Roles = $"{Roles.Responsable},{Roles.Enseignant}")]
     public async Task<ActionResult<AjustementResponse>> Ajuster(int id, AjustementRequest req)
     {
         var creneau = await Full(db, tracking: true).FirstOrDefaultAsync(c => c.Id == id);
@@ -417,7 +412,7 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
         return Ok(AjustementResponse.From(created));
     }
 
-    // ---------- Outils ----------
+    //  Outils 
 
     private async Task<Enseignement?> ChargerEnseignement(int id) =>
         await db.Enseignements
@@ -477,7 +472,7 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
 
         if (req.SalleId.HasValue && salle is not null)
         {
-            // RG-05a : une salle ne peut accueillir qu'un seul cours à un instant donné
+            //  une salle ne peut accueillir qu'un seul cours à un instant donné
             var conflitSalle = await db.Creneaux.AsNoTracking()
                 .Where(c => c.SalleId == req.SalleId && c.Jour == jour && c.Id != (excludeId ?? -1)
                             && c.HeureDebut < req.HeureFin && req.HeureDebut < c.HeureFin)
@@ -489,7 +484,7 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
                        $"{conflitSalle.Enseignement.Matiere.Intitule} » ({conflitSalle.Classe.Libelle}) le " +
                        $"{jour} de {conflitSalle.HeureDebut:HH\\:mm} à {conflitSalle.HeureFin:HH\\:mm}.";
 
-            // RG-05b : capacité de la salle ≥ effectif de la classe
+            //  capacité de la salle ≥ effectif de la classe
             var effectif = await db.Inscriptions.AsNoTracking()
                 .CountAsync(i => i.ClasseId == ens.ClasseId && i.AnneeAcademiqueId == ens.AnneeAcademiqueId);
             if (effectif == 0)
@@ -501,7 +496,7 @@ public class EmploisDuTempsController(ApplicationDbContext db, JournalService jo
                        $"pour un effectif de {effectif} étudiants (RG-05).";
         }
 
-        // RG-07 : les heures planifiées ne doivent pas dépasser le volume prévu
+        //  les heures planifiées ne doivent pas dépasser le volume prévu
         var existants = await db.Creneaux.AsNoTracking()
             .Where(c => c.EnseignementId == ens.Id && c.Id != (excludeId ?? -1))
             .ToListAsync();
