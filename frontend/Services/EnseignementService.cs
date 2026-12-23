@@ -1,10 +1,11 @@
 using Frontend.Models;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.JSInterop;
 
 namespace Frontend.Services;
 
 // API e-Académie : programmation, affectations, consultation, ressources
-public sealed class EnseignementService(ApiClient api)
+public sealed class EnseignementService(ApiClient api, IJSRuntime js, AuthSession session)
 {
     private const string Base = "v1/enseignements";
 
@@ -120,6 +121,14 @@ public sealed class EnseignementService(ApiClient api)
 
     // Lien de téléchargement (utilisé avec le jeton de session)
     public string DownloadUrl(int ressourceId) => $"v1/ressources/{ressourceId}/telecharger";
+
+    // RP-05 : téléchargement d'un fichier de ressource (jeton de session)
+    public async Task TelechargerAsync(int ressourceId, string nomFichier)
+    {
+        var token = session.Token ?? throw new ApiException(0, "Session expirée.");
+        await js.InvokeVoidAsync("downloadApiFile",
+            api.GetBaseAddress(), token, DownloadUrl(ressourceId), nomFichier);
+    }
 }
 
 public sealed record DuplicationResult(int Copies, int Sautes, string? Message);
@@ -166,4 +175,4 @@ public sealed record FicheCreneau(
 
 public sealed record FicheRessource(
     int Id, string Titre, string Type, string? Chapitre, string? FichierNom,
-    DateTime DatePublication, string Auteur);
+    DateTime DatePublication, string Auteur, string? LienExterne = null);

@@ -22,6 +22,10 @@ public static class AcademieRoles
     // créer des ajustements et signaler des indisponibilités.
     public const string EdtActions = "ResponsableAcademique,Enseignant";
 
+    // Ressources pédagogiques (RP-02, RG-09) : l'enseignant affecté publie
+    // dans l'espace de son enseignement ; Responsable et Admin aussi.
+    public const string PublishRessources = "Admin,ResponsableAcademique,Enseignant";
+
     // Conservé pour compatibilité
     public const string Manage = "Admin,ResponsableAcademique";
 }

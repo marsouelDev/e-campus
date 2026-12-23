@@ -138,19 +138,60 @@
                 <div class="card border-0 shadow-sm h-100">
                     <div class="card-header bg-white fw-semibold d-flex align-items-center">
                         <span class="me-auto">Ressources (@fiche.Ressources.Count)</span>
-                        <button class="btn btn-sm btn-outline-primary" @onclick="LoadRessourcesAsync">
+                        <AuthorizeView Roles="@AcademieRoles.PublishRessources" Context="pubCtx">
+                            <button class="btn btn-sm btn-primary me-2" @onclick="OuvrirPublication">
+                                <Icon Name="upload" Size="14" /> Publier
+                            </button>
+                        </AuthorizeView>
+                        <button class="btn btn-sm btn-outline-primary" @onclick="() => LoadRessourcesAsync()">
                             Rafraîchir
                         </button>
                     </div>
-                    <div class="card-body p-0" style="max-height:280px;overflow:auto">
+                    <div class="card-body p-0" style="max-height:340px;overflow:auto">
                         <ul class="list-group list-group-flush">
                             @foreach (var r in fiche.Ressources)
                             {
-                                <li class="list-group-item d-flex align-items-center gap-2 py-2">
-                                    <Icon Name="file" Size="16" />
-                                    <div class="me-auto small">
-                                        <div class="fw-semibold">@r.Titre</div>
-                                        <div class="text-muted">@r.Type @(r.Chapitre is null ? "" : $"· {r.Chapitre}")</div>
+                                <li class="list-group-item py-2">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <Icon Name="file" Size="16" />
+                                        <div class="me-auto small">
+                                            <div class="fw-semibold">@r.Titre</div>
+                                            <div class="text-muted">@r.Type @(r.Chapitre is null ? "" : $"· {r.Chapitre}")</div>
+                                            <div class="text-muted" style="font-size:.72rem">
+                                                @r.Auteur — @r.DatePublication.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                            </div>
+                                        </div>
+                                        <div class="d-flex gap-1">
+                                            @if (r.FichierNom is not null)
+                                            {
+                                                <button class="btn btn-sm btn-outline-secondary"
+                                                        title="Télécharger @r.FichierNom"
+                                                        disabled="@(downloadingId == r.Id)"
+                                                        @onclick="() => TelechargerAsync(r)">
+                                                    @if (downloadingId == r.Id)
+                                                    {
+                                                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <Icon Name="download" Size="14" />
+                                                    }
+                                                </button>
+                                            }
+                                            @if (r.LienExterne is not null)
+                                            {
+                                                <a class="btn btn-sm btn-outline-secondary" href="@r.LienExterne"
+                                                   target="_blank" rel="noopener noreferrer" title="Ouvrir le lien">
+                                                    <Icon Name="arrow-right" Size="14" />
+                                                </a>
+                                            }
+                                            <AuthorizeView Roles="@AcademieRoles.PublishRessources" Context="delCtx">
+                                                <button class="btn btn-sm btn-outline-danger" title="Supprimer"
+                                                        @onclick="() => toDelete = r">
+                                                    <Icon Name="trash" Size="14" />
+                                                </button>
+                                            </AuthorizeView>
+                                        </div>
                                     </div>
                                 </li>
                             }
@@ -244,14 +285,150 @@
             </div>
         </div>
     }
+
+    @* ---------- Modale de publication de ressource (RP-02, RG-09) ---------- *@
+    @if (showPublier && fiche is not null)
+    {
+        <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,.35)">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg">
+                    <div class="modal-header">
+                        <div>
+                            <h5 class="modal-title fw-semibold">
+                                Publier une ressource — @fiche.Enseignement.Matiere.Intitule
+                            </h5>
+                            <div class="small text-muted">
+                                Espace de @fiche.Enseignement.Classe.Intitule · types et taille limités (RP-06)
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" aria-label="Fermer"
+                                disabled="@saving" @onclick="FermerPublication"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if (pubError is not null)
+                        {
+                            <div class="alert alert-danger py-2 small">@pubError</div>
+                        }
+
+                        <div class="row g-3">
+                            <div class="col-sm-8">
+                                <label class="form-label small fw-semibold" for="res-titre">
+                                    Titre <span class="text-danger">*</span>
+                                </label>
+                                <input id="res-titre" class="form-control" placeholder="Ex : Cours 1 — Introduction aux algorithmes"
+                                       @bind="rfTitre" disabled="@saving" />
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label small fw-semibold" for="res-type">Type (RP-06)</label>
+                                <select id="res-type" class="form-select" @bind="rfType" disabled="@saving">
+                                    @foreach (var t in TypesRessourceFront)
+                                    {
+                                        <option value="@t">@t</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold" for="res-chapitre">
+                                    Chapitre / thème <span class="text-muted fw-normal">(optionnel)</span>
+                                </label>
+                                <input id="res-chapitre" class="form-control" placeholder="Ex : Chapitre 2"
+                                       @bind="rfChapitre" disabled="@saving" />
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold" for="res-lien">
+                                    Lien externe <span class="text-muted fw-normal">(optionnel)</span>
+                                </label>
+                                <input id="res-lien" class="form-control" placeholder="https://…"
+                                       @bind="rfLien" disabled="@saving" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold" for="res-desc">
+                                    Description <span class="text-muted fw-normal">(optionnel)</span>
+                                </label>
+                                <textarea id="res-desc" class="form-control" rows="2"
+                                          placeholder="Résumé du contenu…" @bind="rfDescription" disabled="@saving"></textarea>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold" for="res-fichier">
+                                    Fichier <span class="text-muted fw-normal">(PDF, Word, Excel, PowerPoint, images, archives · 20 Mo max)</span>
+                                </label>
+                                <InputFile id="res-fichier" class="form-control"
+                                           accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar,.png,.jpg,.jpeg"
+                                           OnChange="OnFichierChoisi" disabled="@saving" />
+                                @if (rfFichier is not null)
+                                {
+                                    <div class="small text-muted mt-1">
+                                        @rfFichier.Name — @FormatTaille(rfFichier.Size)
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="small text-muted mt-3">
+                            Déposez un fichier <b>ou</b> indiquez un lien (au moins un est requis).
+                            La publication suit l'enseignement de la classe et reste visible pour ses étudiants (RP-01, RP-05).
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" disabled="@saving"
+                                @onclick="FermerPublication">
+                            Annuler
+                        </button>
+                        <button type="button" class="btn btn-primary px-4" disabled="@saving" @onclick="PublierAsync">
+                            @if (saving)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                <span>Publication…</span>
+                            }
+                            else
+                            {
+                                <span>Publier</span>
+                            }
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    @* ---------- Confirmation de suppression ---------- *@
+    <ConfirmModal Show="@(toDelete is not null)"
+                  Title="Supprimer la ressource"
+                  ConfirmText="Supprimer"
+                  Busy="@saving"
+                  OnConfirm="SupprimerAsync"
+                  OnCancel="() => toDelete = null">
+        La ressource « <b>@toDelete?.Titre</b> » sera définitivement supprimée, fichier inclus.
+    </ConfirmModal>
 </RoleGuard>
 
 @code {
     [Parameter] public int Id { get; set; }
 
+    // Types RP-06 (miroir de backend/Models/Ressource.cs)
+    private static readonly string[] TypesRessourceFront =
+        ["Support de cours", "TD", "TP", "Lien", "Vidéo", "Autre"];
+
     private FicheEnseignement? fiche;
     private bool loading = true;
     private string? error;
+
+    // Modale de publication (RP-02)
+    private bool showPublier;
+    private bool saving;
+    private string? pubError;
+    private string rfTitre = "";
+    private string rfType = "Support de cours";
+    private string rfChapitre = "";
+    private string rfLien = "";
+    private string rfDescription = "";
+    private IBrowserFile? rfFichier;
+
+    // Suppression (RP-04)
+    private FicheRessource? toDelete;
+
+    // Téléchargement (RP-05)
+    private int? downloadingId;
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
 
@@ -263,6 +440,7 @@
         {
             fiche = await EnsApi.GetFicheAsync(Id);
             if (fiche is null) error = "Enseignement introuvable.";
+            else await LoadRessourcesAsync(silent: true);
         }
         catch (ApiException e)
         {
@@ -275,7 +453,7 @@
         }
     }
 
-    private async Task LoadRessourcesAsync()
+    private async Task LoadRessourcesAsync(bool silent = false)
     {
         try
         {
@@ -285,13 +463,143 @@
                 {
                     Ressources = res.Select(r => new FicheRessource(
                         r.Id, r.Titre, r.Type, r.Chapitre, r.FichierNom,
-                        r.DatePublication, r.Auteur)).ToList()
+                        r.DatePublication, r.Auteur, r.LienExterne)).ToList()
                 };
-            Toast.Success("Ressources actualisées.");
+            if (!silent) Toast.Success("Ressources actualisées.");
+        }
+        catch (ApiException e)
+        {
+            if (!silent) Toast.Warning(e.Message);
+        }
+    }
+
+    // ---------- Publication (RP-02, RG-09) ----------
+
+    private void OuvrirPublication()
+    {
+        rfTitre = "";
+        rfType = "Support de cours";
+        rfChapitre = "";
+        rfLien = "";
+        rfDescription = "";
+        rfFichier = null;
+        pubError = null;
+        showPublier = true;
+    }
+
+    private void FermerPublication()
+    {
+        if (saving) return;
+        showPublier = false;
+        pubError = null;
+    }
+
+    private void OnFichierChoisi(InputFileChangeEventArgs e)
+    {
+        rfFichier = e.File;
+        pubError = null;
+    }
+
+    private async Task PublierAsync()
+    {
+        pubError = null;
+
+        if (string.IsNullOrWhiteSpace(rfTitre))
+        {
+            pubError = "Le titre est requis.";
+            return;
+        }
+        if (rfFichier is null && string.IsNullOrWhiteSpace(rfLien))
+        {
+            pubError = "Déposez un fichier ou indiquez un lien (RP-02).";
+            return;
+        }
+        if (rfFichier is not null && rfFichier.Size > 20 * 1024 * 1024)
+        {
+            pubError = "Fichier trop volumineux (20 Mo maximum — RP-06).";
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var form = new RessourceForm(
+                rfTitre.Trim(),
+                string.IsNullOrWhiteSpace(rfDescription) ? null : rfDescription.Trim(),
+                rfType,
+                string.IsNullOrWhiteSpace(rfChapitre) ? null : rfChapitre.Trim(),
+                string.IsNullOrWhiteSpace(rfLien) ? null : rfLien.Trim(),
+                rfFichier);
+
+            var created = await EnsApi.PublierRessourceAsync(Id, form);
+            if (created is null) throw new ApiException(0, "La publication a échoué.");
+
+            showPublier = false;
+            await LoadRessourcesAsync(silent: true);
+            Toast.Success($"Ressource « {created.Titre} » publiée pour {fiche?.Enseignement.Classe.Intitule}.");
+        }
+        catch (ApiException e)
+        {
+            pubError = e.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    // ---------- Suppression (RP-04) ----------
+
+    private async Task SupprimerAsync()
+    {
+        if (toDelete is null) return;
+        saving = true;
+        try
+        {
+            await EnsApi.DeleteRessourceAsync(toDelete.Id);
+            var titre = toDelete.Titre;
+            toDelete = null;
+            await LoadRessourcesAsync(silent: true);
+            Toast.Success($"Ressource « {titre} » supprimée.");
         }
         catch (ApiException e)
         {
             Toast.Warning(e.Message);
         }
+        finally
+        {
+            saving = false;
+        }
     }
+
+    // ---------- Téléchargement (RP-05) ----------
+
+    private async Task TelechargerAsync(FicheRessource r)
+    {
+        if (r.FichierNom is null) return;
+        downloadingId = r.Id;
+        try
+        {
+            await EnsApi.TelechargerAsync(r.Id, r.FichierNom);
+        }
+        catch (ApiException e)
+        {
+            Toast.Warning(e.Message);
+        }
+        catch (JSException e)
+        {
+            Toast.Warning(e.Message);
+        }
+        finally
+        {
+            downloadingId = null;
+        }
+    }
+
+    private static string FormatTaille(long octets) => octets switch
+    {
+        < 1024 => $"{octets} o",
+        < 1024 * 1024 => $"{octets / 1024} Ko",
+        _ => $"{octets / (1024.0 * 1024.0):0.#} Mo"
+    };
 }

@@ -104,6 +104,40 @@
                 throw err;
             }
         };
+
+        /**
+         * Téléchargement générique (API e-Académie, jeton porté par le fetch)
+         */
+        window.downloadApiFile = async (apiBase, token, path, fileName) => {
+            try {
+                const url = apiBase.replace(/\/+$/, '') + '/' + path.replace(/^\/+/, '');
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+
+                if (!response.ok) {
+                    if (response.status === 401) throw new Error('Session expirée. Veuillez vous reconnecter.');
+                    if (response.status === 403) throw new Error('Accès refusé : droits insuffisants.');
+                    let msg = 'Erreur de téléchargement';
+                    try { const e = await response.json(); msg = e.message || msg; } catch { }
+                    throw new Error(msg);
+                }
+
+                const blob = await response.blob();
+                const urlObject = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = urlObject;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(urlObject);
+            } catch (err) {
+                console.error('Download error:', err);
+                throw err;
+            }
+        };
     </script>
     <script src="theme.js"></script>
 </body>
