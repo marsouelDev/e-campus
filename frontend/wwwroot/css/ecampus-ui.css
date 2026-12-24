@@ -1,0 +1,97 @@
+/* ================= Styles communs e-Campus ================= */
+.ui-page {
+    --brand: #2f5597;
+    --brand-hover: #264780;
+    --line: var(--bs-border-color, #e3e8f0);
+    --muted: var(--bs-secondary-color, #6b7280);
+    --soft: var(--bs-tertiary-bg, #f6f8fb);
+    --card: var(--bs-body-bg, #fff);
+}
+/* Mode sombre : gris neutre comme le Journal, bleu de marque plus clair */
+[data-bs-theme="dark"] .ui-page {
+    --brand: #5b84d6;
+    --brand-hover: #7396e0;
+}
+
+/* En-tête */
+.ui-page .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.ui-page .page-head h1 { font-size: 1.6rem; font-weight: 700; margin: 0 0 .15rem; }
+.ui-page .page-head p { margin: 0; color: var(--muted); font-size: .92rem; }
+.ui-page .page-head-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+
+/* Boutons */
+.ui-page .btn-soft, .ui-page .btn-brand {
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .55rem 1rem; border-radius: .6rem; font-weight: 600;
+}
+.ui-page .btn-soft { background: var(--card); border: 1px solid var(--line); color: var(--bs-body-color); }
+.ui-page .btn-soft:hover:not(:disabled) { background: var(--soft); }
+.ui-page .btn-brand { background: var(--brand); border: 1px solid var(--brand); color: #fff; }
+.ui-page .btn-brand:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
+
+/* Cartes statistiques */
+.ui-page .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
+@media (max-width: 992px) { .ui-page .kpis { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .ui-page .kpis { grid-template-columns: 1fr; } }
+.ui-page .kpi { display: flex; align-items: center; gap: 1rem; padding: 1.1rem 1.25rem; background: var(--card); border: 1px solid var(--line); border-radius: 1rem; }
+.ui-page .kpi-ico { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; border-radius: .8rem; border: 1px solid transparent; }
+.ui-page .kpi-ico.blue   { background: #e3ebfb; color: #2f5597; border-color: #c9d8f5; }
+.ui-page .kpi-ico.green  { background: #daf3e5; color: #1f7a4d; border-color: #b8e6cc; }
+.ui-page .kpi-ico.yellow { background: #fdf0c8; color: #9a6a00; border-color: #f5df9a; }
+.ui-page .kpi-ico.red    { background: #fbdcdc; color: #b42318; border-color: #f4bcbc; }
+.ui-page .kpi-val { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+.ui-page .kpi-label { font-size: .82rem; font-weight: 600; }
+.ui-page .kpi-sub { font-size: .74rem; color: var(--muted); }
+
+/* Grande carte + barre d'outils */
+.ui-page .panel { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
+.ui-page .toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; padding: 1rem; }
+.ui-page .count { margin-left: auto; font-size: .82rem; color: var(--muted); }
+
+.ui-page .ui-input { background-color: var(--soft); border: 1px solid var(--line); border-radius: .7rem; padding: .6rem .9rem; font-size: .9rem; }
+.ui-page .ui-input:focus { background-color: var(--card); border-color: var(--brand); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--brand) 25%, transparent); }
+.ui-page .toolbar select.ui-input { width: auto; min-width: 11rem; padding-right: 2rem; }
+.ui-page .search { position: relative; flex: 1 1 260px; max-width: 360px; }
+.ui-page .search .ui-input { width: 100%; padding-left: 2.4rem; }
+.ui-page .search-ico { position: absolute; left: .8rem; top: 50%; transform: translateY(-50%); color: var(--muted); display: grid; pointer-events: none; }
+
+/* Tableau */
+.ui-page .tbl { width: 100%; border-collapse: collapse; }
+.ui-page .tbl thead th { padding: .85rem 1rem; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--soft); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ui-page .tbl tbody td { padding: .95rem 1rem; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.ui-page .tbl tbody tr:last-child td { border-bottom: 0; }
+.ui-page .tbl tbody tr:hover { background: var(--soft); }
+.ui-page .code-link { color: var(--brand); font-weight: 700; text-decoration: none; }
+.ui-page .empty { text-align: center; color: var(--muted); padding: 3.5rem 1rem; }
+.ui-page .empty-row { text-align: center; color: var(--muted); padding: 3rem 1rem !important; }
+
+/* Pastilles de statut */
+.ui-page .pill { display: inline-block; padding: .2rem .65rem; border-radius: 999px; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+.ui-page .pill.ok    { background: #d9f2e6; color: #1b6e46; }
+.ui-page .pill.warn  { background: #fdefc3; color: #8a5d00; }
+.ui-page .pill.off   { background: #fbdcdc; color: #b42318; }
+.ui-page .pill.muted { background: var(--soft); color: var(--muted); border: 1px solid var(--line); }
+[data-bs-theme="dark"] .ui-page .pill.ok   { background: rgba(25,135,84,.22);  color: #6fd6a1; }
+[data-bs-theme="dark"] .ui-page .pill.warn { background: rgba(255,193,7,.18);  color: #ffd75e; }
+[data-bs-theme="dark"] .ui-page .pill.off  { background: rgba(220,53,69,.2);   color: #ff9aa5; }
+
+/* Pastille teintée par type (ex. actions du Journal) : lisible en clair ET en sombre */
+.ui-page .pill.tint {
+    background: color-mix(in srgb, hsl(var(--h) 70% 50%) 16%, var(--card));
+    color: hsl(var(--h) 60% 28%);
+    border: 1px solid color-mix(in srgb, hsl(var(--h) 70% 50%) 30%, transparent);
+}
+[data-bs-theme="dark"] .ui-page .pill.tint { color: hsl(var(--h) 85% 78%); }
+
+/* Boutons d'action en icône */
+.ui-page .ibtn { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: .5rem; background: transparent; color: var(--muted); }
+.ui-page .ibtn:hover:not(:disabled) { background: var(--soft); color: var(--bs-body-color); }
+.ui-page .ibtn:disabled { opacity: .45; }
+
+/* Pagination */
+.ui-page .pager { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .4rem; padding: .9rem 1rem; border-top: 1px solid var(--line); }
+.ui-page .pg { min-width: 2.2rem; padding: .4rem .8rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--card); color: var(--bs-body-color); font-size: .85rem; font-weight: 600; }
+.ui-page .pg:hover:not(:disabled):not(.on) { background: var(--soft); }
+.ui-page .pg:disabled { color: var(--muted); opacity: .6; }
+.ui-page .pg.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.ui-page .pg-gap { color: var(--muted); padding: 0 .2rem; }

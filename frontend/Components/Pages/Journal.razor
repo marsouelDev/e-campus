@@ -7,69 +7,76 @@
 <RoleGuard Roles="Admin">
 
     @* ---------- En-tête ---------- *@
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
-        <div class="me-auto">
-            <h1 class="h3 mb-0">Journal des actions</h1>
-            <p class="text-muted small mb-0">
-                Trace non modifiable des actions sensibles du module e-Académie.
-            </p>
+    <header class="page-head">
+        <div>
+            <h1 class="page-title">Journal des actions</h1>
+            <p class="page-subtitle">Trace non modifiable des actions sensibles du module e-Académie.</p>
         </div>
-        <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@loading">Actualiser</button>
+        <button class="btn-ghost" @onclick="LoadAsync" disabled="@loading">
+            @Ico("refresh", 16) Actualiser
+        </button>
+    </header>
+
+    @* ---------- Cartes statistiques ---------- *@
+    <div class="kpis">
+        @Kpi("list", "blue", entries.Count, "Entrées", "Tout le journal")
+        @Kpi("clock", "green", Aujourdhui, "Aujourd'hui", "Actions du jour")
+        @Kpi("users", "yellow", entries.Select(j => j.UtilisateurId).Distinct().Count(), "Utilisateurs", "Auteurs distincts")
+        @Kpi("tag", "red", actions.Count, "Types d'actions", "Actions différentes")
     </div>
 
-    @* ---------- Filtres ---------- *@
-    <div class="card border-0 shadow-sm mb-3">
-        <div class="card-body py-3">
-            <div class="row g-2 align-items-center">
-                <div class="col-md-4">
-                    <select class="form-select" @bind="actionFilter">
-                        <option value="">Toutes les actions</option>
-                        @foreach (var a in actions)
-                        {
-                            <option value="@a">@a</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <select class="form-select" @bind="entiteFilter">
-                        <option value="">Toutes les entités</option>
-                        @foreach (var e in entites)
-                        {
-                            <option value="@e">@e</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-4 text-md-end text-muted small">
-                    @Filtered().Count / @entries.Count entrée(s)
-                </div>
+    @* ---------- Carte principale ---------- *@
+    <section class="data-card">
+        <div class="data-toolbar">
+            <div class="search-field">
+                @Ico("search", 16)
+                <input placeholder="Filtrer par utilisateur, entité, détails…"
+                       aria-label="Filtrer"
+                       @bind="search" @bind:event="oninput" @bind:after="ResetPage" />
             </div>
-        </div>
-    </div>
 
-    @* ---------- Contenu ---------- *@
-    @if (loadError is not null)
-    {
-        <div class="alert alert-danger d-flex align-items-center" role="alert">
-            <span class="me-auto">@loadError</span>
-            <button class="btn btn-sm btn-outline-danger" @onclick="LoadAsync">Réessayer</button>
+            <select class="filter-select" aria-label="Action" @bind="actionFilter" @bind:after="ResetPage">
+                <option value="">Toutes les actions</option>
+                @foreach (var a in actions)
+                {
+                    <option value="@a">@a</option>
+                }
+            </select>
+
+            <select class="filter-select" aria-label="Entité" @bind="entiteFilter" @bind:after="ResetPage">
+                <option value="">Toutes les entités</option>
+                @foreach (var e in entites)
+                {
+                    <option value="@e">@e</option>
+                }
+            </select>
+
+            <span class="toolbar-count">@Filtered().Count / @entries.Count entrée(s)</span>
         </div>
-    }
-    else if (loading)
-    {
-        <div class="text-center text-muted py-5">
-            <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
-            Chargement…
-        </div>
-    }
-    else
-    {
-        var rows = Filtered();
-        <div class="card border-0 shadow-sm">
+
+        @if (loadError is not null)
+        {
+            <div class="alert alert-danger d-flex align-items-center m-3" role="alert">
+                <span class="me-auto">@loadError</span>
+                <button class="btn-soft danger" @onclick="LoadAsync">Réessayer</button>
+            </div>
+        }
+        else if (loading)
+        {
+            <div class="loading-state">Chargement…</div>
+        }
+        else
+        {
+            var all = Filtered();
+            var pages = Math.Max(1, (int)Math.Ceiling(all.Count / (double)PageSize));
+            var current = Math.Min(page, pages);
+            var rows = all.Skip((current - 1) * PageSize).Take(PageSize).ToList();
+
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
+                <table class="data-table">
+                    <thead>
                         <tr>
-                            <th class="ps-3">Date</th>
+                            <th>Date</th>
                             <th>Utilisateur</th>
                             <th>Action</th>
                             <th>Entité</th>
@@ -80,50 +87,144 @@
                         @foreach (var j in rows)
                         {
                             <tr @key="j.Id">
-                                <td class="ps-3 text-nowrap small">@j.Date.ToString("dd/MM/yyyy HH:mm")</td>
-                                <td class="small">@j.Utilisateur <span class="text-muted">(@j.UtilisateurId)</span></td>
-                                <td><span class="badge text-bg-primary">@j.Action</span></td>
-                                <td class="small">
+                                <td class="nowrap cell-muted">@j.Date.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    <div class="cell-name">@j.Utilisateur</div>
+                                    <div class="cell-sub">ID : @j.UtilisateurId</div>
+                                </td>
+                                <td><span class="pill pill-tint" style="--h:@Hue(j.Action)">@j.Action</span></td>
+                                <td>
                                     @j.Entite
                                     @if (j.EntiteId is not null)
                                     {
-                                        <span class="text-muted">#@j.EntiteId</span>
+                                        <span class="cell-muted">#@j.EntiteId</span>
                                     }
                                 </td>
-                                <td class="small">@j.Details</td>
+                                <td class="details-cell">@j.Details</td>
                             </tr>
                         }
 
                         @if (rows.Count == 0)
                         {
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-5">Aucune entrée de journal.</td>
+                                <td colspan="5"><div class="empty-state">Aucune entrée de journal.</div></td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-    }
+
+            @if (pages > 1)
+            {
+                <div class="pager">
+                    <span class="pager-info">Page @current / @pages</span>
+                    <div class="pager-nav">
+                        <button class="pager-btn" disabled="@(current <= 1)" @onclick="() => GoTo(current - 1)">Précédent</button>
+                        @foreach (var p in PageWindow(current, pages))
+                        {
+                            if (p == 0)
+                            {
+                                <span class="pager-gap">…</span>
+                            }
+                            else
+                            {
+                                var n = p;
+                                <button class="pager-btn pager-num @(n == current ? "active" : "")" @onclick="() => GoTo(n)">@n</button>
+                            }
+                        }
+                        <button class="pager-btn" disabled="@(current >= pages)" @onclick="() => GoTo(current + 1)">Suivant</button>
+                    </div>
+                </div>
+            }
+        }
+    </section>
+
 </RoleGuard>
 
 @code {
+    private const int PageSize = 15;
+
     private List<JournalEntry> entries = [];
     private string actionFilter = "";
     private string entiteFilter = "";
+    private string search = "";
+    private int page = 1;
     private bool loading = true;
     private string? loadError;
 
     private IReadOnlyList<string> actions = [];
     private IReadOnlyList<string> entites = [];
 
+    private int Aujourdhui => entries.Count(j => j.Date.Date == DateTime.Today);
+
+    // ---------- Icônes SVG intégrées ----------
+    private static readonly Dictionary<string, string> IcoPaths = new()
+    {
+        ["list"]    = "<path d=\"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01\"/>",
+        ["clock"]   = "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/>",
+        ["users"]   = "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8\"/>",
+        ["tag"]     = "<path d=\"M12 2H2v10l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4Z\"/><path d=\"M7 7h.01\"/>",
+        ["search"]  = "<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>",
+        ["refresh"] = "<path d=\"M21 12a9 9 0 0 0-15-6.7L3 8M3 3v5h5M3 12a9 9 0 0 0 15 6.7L21 16M16 16h5v5\"/>"
+    };
+
+    private static MarkupString Ico(string name, int size = 20) =>
+        new($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{size}\" height=\"{size}\" viewBox=\"0 0 24 24\" " +
+            "fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" " +
+            $"aria-hidden=\"true\">{IcoPaths[name]}</svg>");
+
+    private RenderFragment Kpi(string icon, string tone, int value, string label, string sub) =>
+        @<div class="kpi">
+            <span class="kpi-ico @tone">@Ico(icon)</span>
+            <div>
+                <div class="kpi-val">@value</div>
+                <div class="kpi-label">@label</div>
+                <div class="kpi-sub">@sub</div>
+            </div>
+        </div>;
+
+    // Teinte stable par action (même action = même couleur)
+    private static int Hue(string? s)
+    {
+        var h = 17;
+        foreach (var ch in s ?? "") h = unchecked(h * 31 + ch);
+        return Math.Abs(h % 360);
+    }
+
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
-    private IReadOnlyList<JournalEntry> Filtered() =>
-        entries
+    private IReadOnlyList<JournalEntry> Filtered()
+    {
+        var q = search.Trim();
+        return entries
             .Where(j => actionFilter == "" || j.Action == actionFilter)
             .Where(j => entiteFilter == "" || j.Entite == entiteFilter)
+            .Where(j => q == ""
+                || (j.Utilisateur ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (j.Entite ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (j.Details ?? "").Contains(q, StringComparison.OrdinalIgnoreCase))
             .ToList();
+    }
+
+    private void ResetPage() => page = 1;
+
+    private void GoTo(int p) => page = Math.Max(1, p);
+
+    // Fenêtre de pages : 1 … 4 5 6 … 20 (0 = points de suspension)
+    private static IEnumerable<int> PageWindow(int current, int pages)
+    {
+        var set = new SortedSet<int> { 1, pages };
+        for (var i = current - 1; i <= current + 1; i++)
+            if (i >= 1 && i <= pages) set.Add(i);
+
+        var last = 0;
+        foreach (var p in set)
+        {
+            if (last != 0 && p - last > 1) yield return 0;
+            yield return p;
+            last = p;
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -140,6 +241,7 @@
 
             if (!actions.Contains(previousAction)) actionFilter = "";
             if (!entites.Contains(previousEntite)) entiteFilter = "";
+            page = 1;
         }
         catch (ApiException e)
         {
@@ -151,4 +253,4 @@
             loading = false;
         }
     }
-}
+}]

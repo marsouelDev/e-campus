@@ -40,8 +40,7 @@ public sealed class BabillardService(ApiClient api, IJSRuntime js, AuthSession s
     public async Task<PublicationDto> GetAsync(int id) =>
         await api.GetAsync<PublicationDto>($"publications/{id}")
         ?? throw new ApiException(0, "Publication introuvable.");
-
-    public async Task<PublicationDto> CreerAsync(PublicationForm form)
+   public async Task<PublicationDto> CreerAsync(PublicationForm form)
     {
         if (form.Ciblages.Count == 0)
             throw new ApiException(0, "Au moins un ciblage est requis.");
@@ -56,11 +55,15 @@ public sealed class BabillardService(ApiClient api, IJSRuntime js, AuthSession s
             ["DatePublication"] = form.DatePublication?.ToString("O") ?? "",
             ["DateExpiration"] = form.DateExpiration?.ToString("O") ?? "",
             ["EnBrouillon"] = form.EnBrouillon,
-            ["CiblageJson"] = JsonSerializer.Serialize(form.Ciblages)
+            ["CiblageJson"] = JsonSerializer.Serialize(form.Ciblages) 
         };
 
+        var fichiers = form.Fichiers
+            .Select(f => new { key = f.Key, name = f.Name })
+            .ToArray();
+
         var result = await js.InvokeAsync<PublicationDto?>("uploadPublicationDirect",
-            apiBase, token, formData, form.Fichiers);
+            apiBase, token, formData, fichiers);
 
         return result ?? throw new ApiException(0, "Réponse du serveur invalide.");
     }

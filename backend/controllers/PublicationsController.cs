@@ -49,10 +49,9 @@ public class PublicationsController(PublicationService service) : ControllerBase
     [HttpPost]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Enseignant},{Roles.Responsable}")]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(100 * 1024 * 1024)]
+    [RequestSizeLimit(100 * 1024 * 1024)] // 100 Mo max pour la requête totale
     [ProducesResponseType(typeof(PublicationDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<PublicationDto>> Creer(
         [FromForm] string Titre,
@@ -77,11 +76,11 @@ public class PublicationsController(PublicationService service) : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { message = "Ciblages invalides.", detail = ex.Message });
+            return BadRequest(new { message = "Format des ciblages invalide.", detail = ex.Message });
         }
 
         if (ciblages.Count == 0)
-            return BadRequest(new { message = "Au moins un ciblage est requis (RG-B06)." });
+            return BadRequest(new { message = "Au moins un ciblage (classe ou profil) est requis." });
 
         var dto = new PublicationCreateDto(
             Titre.Trim(),
@@ -101,7 +100,7 @@ public class PublicationsController(PublicationService service) : ControllerBase
                     uploads.Add(new FichierUpload(
                         fichier.OpenReadStream(),
                         fichier.FileName,
-                        fichier.ContentType ?? "application/octet-stream",
+                        string.IsNullOrWhiteSpace(fichier.ContentType) ? "application/octet-stream" : fichier.ContentType,
                         fichier.Length));
                 }
             }
@@ -119,10 +118,6 @@ public class PublicationsController(PublicationService service) : ControllerBase
         catch (UnauthorizedAccessException ex)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
         }
         catch (Exception ex)
         {
@@ -186,8 +181,8 @@ public class PublicationsController(PublicationService service) : ControllerBase
     [HttpGet("{id:int}/pieces-jointes/{pieceId:int}/telecharger")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Telecharger(
-        int id, int pieceId, CancellationToken ct)
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Telecharger(int id, int pieceId, CancellationToken ct)
     {
         try
         {

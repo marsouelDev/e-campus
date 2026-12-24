@@ -21,12 +21,13 @@ public class PublicationService
         "application/msword",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     ];
-    private const long TailleMax = 10 * 1024 * 1024;
+    private const long TailleMax = 10 * 1024 * 1024; // 10 Mo
 
     private static readonly string[] RolesAuteurAutorises =
     [
         Roles.Admin, Roles.Enseignant, Roles.Responsable
     ];
+
     public PublicationService(
         ApplicationDbContext db,
         IStockageFichiers stockage,
@@ -40,6 +41,7 @@ public class PublicationService
         _httpContext = httpContext;
         _config = config;
     }
+
     private int CurrentUserId =>
         int.Parse(_httpContext.HttpContext!.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -73,9 +75,10 @@ public class PublicationService
         {
             var etudiantClasseId = _db.StudentProfiles
                 .Where(s => s.UserId == userId)
-                .Select(s => s.ClasseId)
+                .Select(s => (int?)s.ClasseId)
                 .FirstOrDefault();
-            var classeIdStr = etudiantClasseId?.ToString() ?? "";
+            
+            var classeIdStr = etudiantClasseId?.ToString() ?? "0";
 
             return query.Where(p => p.Statut == StatutPublication.Publiee
                 && p.Ciblages.Any(c =>
@@ -96,18 +99,57 @@ public class PublicationService
 
         if (EstEnseignant)
         {
-            return type switch
+            if (type == TypeCible.Classe)
             {
-                TypeCible.Classe => true,
-                TypeCible.Enseignement => true,
-                TypeCible.Matiere => true,
-                TypeCible.Profil => true,
-                _ => false
-            };
+                if (int.TryParse(cibleId, out int classeId))
+                {
+                    return await _db.Affectations
+                        .AnyAsync(a => a.EnseignantId == CurrentUserId 
+                                    && a.IsActive 
+                                    && a.Enseignement.ClasseId == classeId, ct);
+                }
+                return false;
+            }
+
+            if (type == TypeCible.Enseignement)
+            {
+                if (int.TryParse(cibleId, out int enseignementId))
+                {
+                    return await _db.Affectations
+                        .AnyAsync(a => a.EnseignantId == CurrentUserId 
+                                    && a.IsActive 
+                                    && a.EnseignementId == enseignementId, ct);
+                }
+                return false;
+            }
+
+            if (type == TypeCible.Profil)
+            {
+                return cibleId == Roles.Enseignant || cibleId == Roles.Etudiant || cibleId == Roles.Parent;
+            }
+
+            if (type == TypeCible.Salle)
+            {
+                if (int.TryParse(cibleId, out int salleId))
+                {
+                    // L'enseignant peut cibler une salle s'il a une affectation active
+                    // sur un enseignement qui a un créneau dans cette salle.
+                    return await _db.Creneaux
+                        .AnyAsync(c => c.SalleId == salleId
+                                    && _db.Affectations.Any(a =>
+                                        a.EnseignantId == CurrentUserId
+                                        && a.IsActive
+                                        && a.EnseignementId == c.EnseignementId), ct);
+                }
+                return false;
+            }
+
+            return false;
         }
 
         return false;
     }
+
     public async Task<PublicationDto> CreerAsync(
         PublicationCreateDto dto,
         IReadOnlyList<FichierUpload> fichiers,
@@ -123,7 +165,7 @@ public class PublicationService
         {
             if (!await PeutCiblerAsync(ciblage.Type, ciblage.CibleId, ct))
                 throw new UnauthorizedAccessException(
-                    $"Vous ne pouvez pas cibler {ciblage.Type} '{ciblage.Libelle ?? ciblage.CibleId}'.");
+                    $"Vous ne pouvez pas cibler {ciblage.Type} '{ciblage.Libelle ?? ciblage.CibleId}' car vous n'y êtes pas affecté.");
         }
 
         var publication = new Publication
@@ -175,13 +217,9 @@ public class PublicationService
         return Mapper(publication, true);
     }
 
-    /// <summary>
-    /// ✅ Lister avec EstModifiable calculé côté serveur
-    /// </summary>
     public async Task<ResultatPagine<PublicationListeDto>> ListerAsync(
         FiltrePublications f, CancellationToken ct)
     {
-        // ✅ Capture AVANT la requête (sinon EF Core ne peut pas traduire)
         var userId = CurrentUserId;
         var estAdmin = EstAdmin;
 
@@ -212,7 +250,6 @@ public class PublicationService
 
         var total = await query.CountAsync(ct);
 
-        // EstModifiable calculé dans le Select
         var items = await query
             .Include(p => p.Ciblages)
             .OrderByDescending(p => p.DatePublication)
@@ -227,7 +264,7 @@ public class PublicationService
                 p.DateExpiration,
                 p.PiecesJointes.Count,
                 p.Ciblages.Select(c => c.Libelle ?? c.CibleId).ToList(),
-                estAdmin || p.AuteurId == userId))  // ✅ AJOUTÉ
+                estAdmin || p.AuteurId == userId))
             .ToListAsync(ct);
 
         return new(total, f.Page, f.Taille, items);
@@ -306,19 +343,61 @@ public class PublicationService
         return (contenu, piece.TypeMime, piece.NomFichier);
     }
 
-
-
+    /// <summary>
+    /// ✅ NOTIFICATION AMÉLIORÉE : Envoie l'annonce aux étudiants et parents des classes ciblées.
+    /// </summary>
     private async Task NotifierDestinatairesAsync(Publication publication, CancellationToken ct)
     {
-        var auteur = await _db.Users.FindAsync(publication.AuteurId);
-        if (auteur is null) return;
+        var classesCibleesIds = publication.Ciblages
+            .Where(c => c.Type == TypeCible.Classe)
+            .Select(c => int.TryParse(c.CibleId, out int id) ? (int?)id : null)
+            .Where(id => id.HasValue)
+            .Select(id => id.Value)
+            .ToList();
 
-        await _emailService.SendAsync(
-            auteur.Email,
-            auteur.FullName,
-            $"[E-Campus] Nouvelle publication: {publication.Titre}",
-            $"<p>Une nouvelle publication a été créée: <b>{publication.Titre}</b></p>" +
-            $"<p>{publication.Description}</p>");
+        if (!classesCibleesIds.Any()) return;
+
+        // 1. Emails des étudiants actifs de ces classes
+        var emailsEtudiants = await _db.StudentProfiles
+            .Where(s => s.ClasseId.HasValue 
+                     && classesCibleesIds.Contains(s.ClasseId.Value) 
+                     && s.User.IsActive)
+            .Select(s => s.User.Email)
+            .Distinct()
+            .ToListAsync(ct);
+
+        // 2. Emails des parents liés à ces étudiants
+        // ✅ CORRECTION FINALE : On passe par .Parent.User.Email car Parent est un ParentProfile
+        var emailsParents = await _db.ParentStudents
+            .Where(ps => ps.Student.ClasseId.HasValue 
+                      && classesCibleesIds.Contains(ps.Student.ClasseId.Value))
+            .Select(ps => ps.Parent.User.Email) 
+            .Distinct()
+            .ToListAsync(ct);
+
+        var tousLesDestinataires = emailsEtudiants.Union(emailsParents).Distinct().ToList();
+
+        // 3. Envoi des emails
+        if (tousLesDestinataires.Any())
+        {
+            var sujet = $"[E-Campus] Nouvelle annonce : {publication.Titre}";
+            var corps = $"<p>Bonjour,</p>" +
+                        $"<p>Une nouvelle annonce a été publiée pour votre classe : <b>{publication.Titre}</b></p>" +
+                        $"<p>{publication.Description.Replace("\n", "<br>")}</p>" +
+                        $"<p>Cordialement,<br>L'équipe E-Campus</p>";
+
+            foreach (var email in tousLesDestinataires.Take(50)) // Limite à 50 pour les tests
+            {
+                try
+                {
+                    await _emailService.SendAsync(email, "E-Campus", sujet, corps);
+                }
+                catch 
+                { 
+                    // Ignore les échecs individuels pour ne pas bloquer la boucle
+                }
+            }
+        }
     }
 
     private static void ValiderFichiers(IReadOnlyList<FichierUpload> fichiers)
@@ -347,6 +426,4 @@ public class PublicationService
             p.Ciblages.Select(c => new CiblageDto(c.Type, c.CibleId, c.Libelle)).ToList(),
             p.PiecesJointes.Select(pj => new PieceJointeDto(pj.Id, pj.NomFichier, pj.TypeMime, pj.Taille)).ToList());
     }
-
-
 }

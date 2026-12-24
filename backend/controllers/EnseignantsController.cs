@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Controllers;
 
-// SP-05 : données pédagogiques des enseignants (identité, spécialités,
+//  données pédagogiques des enseignants (identité, spécialités,
 // statut permanent/vacataire). Les comptes restent gérés par e-Babillard.
 [ApiController]
 [Route("api/v1/enseignants")]

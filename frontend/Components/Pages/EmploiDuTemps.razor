@@ -1,4 +1,5 @@
 @page "/emploi-du-temps"
+@using System.Net
 @inject EmploiDuTempsService EdtApi
 @inject EnseignementService EnsApi
 @inject StructureService StructApi
@@ -11,326 +12,180 @@
 
 <RoleGuard Roles="@AcademieRoles.ReadAll">
 
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <div class="me-auto">
-            <h1 class="h3 mb-0">Emploi du temps</h1>
-            <p class="text-muted small mb-0">Créneaux hebdomadaires, conflits (RG-04 → RG-07), publication (ET-03) et ajustements (RG-08).</p>
+    @* ---------- En-tête ---------- *@
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Emploi du temps</h1>
+            <p class="page-subtitle">Planifiez les créneaux hebdomadaires, publiez et ajustez les cours.</p>
         </div>
-        <button class="btn btn-outline-secondary" @onclick="LoadAsync">
-            <Icon Name="refresh" Size="16" /> Actualiser
-        </button>
-        @if (CanEdit)
-        {
-            <button class="btn btn-primary" @onclick="OpenCreate">
-                <Icon Name="plus" Size="16" /> Nouveau créneau
+        <div class="page-actions">
+            <button class="btn-ghost" @onclick="RefreshAsync">
+                <Icon Name="refresh" Size="16" /> Actualiser
             </button>
-        }
+            @if (CanEdit && tab == "grille")
+            {
+                <button class="btn-brand" @onclick="OpenCreate">
+                    <Icon Name="plus" Size="16" /> Nouveau créneau
+                </button>
+            }
+        </div>
     </div>
 
-    <ul class="nav nav-tabs mb-3">
-        <li class="nav-item">
-            <button class="nav-link @(tab == "grille" ? "active" : "")" @onclick='() => SwitchTab("grille")'>Grille</button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link @(tab == "ajustements" ? "active" : "")" @onclick='() => SwitchTab("ajustements")'>Ajustements (RG-08)</button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link @(tab == "indisponibilites" ? "active" : "")" @onclick='() => SwitchTab("indisponibilites")'>Indisponibilités (ET-04)</button>
-        </li>
-    </ul>
-
+    @* ---------- Cartes statistiques ---------- *@
     @if (tab == "grille")
     {
-        @* ---------- Filtres + publication ---------- *@
-        <div class="card border-0 shadow-sm mb-3">
-            <div class="card-body py-3">
-                <div class="row g-2 align-items-end">
-                    <div class="col-md-3">
-                        <label class="form-label small">Classe</label>
-                        <select class="form-select" @bind="selClasse" @bind:after="OnClasseChange">
-                            <option value="">— Choisir une classe —</option>
-                            @foreach (var c in classes)
-                            {
-                                <option value="@c.Id">@c.Code — @c.Libelle</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small">Année</label>
-                        <select class="form-select" @bind="selAnnee" @bind:after="LoadAsync">
-                            <option value="">— Choisir —</option>
-                            @foreach (var a in annees)
-                            {
-                                <option value="@a.Id">@a.Libelle</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small">Vue (ET-07)</label>
-                        <select class="form-select" @bind="vue" @bind:after="LoadAsync">
-                            <option value="classe">Par classe</option>
-                            <option value="enseignant">Par enseignant</option>
-                            <option value="salle">Par salle</option>
-                        </select>
-                    </div>
-                    @if (vue == "enseignant")
-                    {
-                        <div class="col-md-3">
-                            <label class="form-label small">Enseignant</label>
-                            <select class="form-select" @bind="selEnseignant" @bind:after="LoadAsync">
-                                <option value="">— Tous —</option>
-                                @foreach (var t in enseignants)
-                                {
-                                    <option value="@t.UserId">@t.Nom</option>
-                                }
-                            </select>
-                        </div>
-                    }
-                    @if (vue == "salle")
-                    {
-                        <div class="col-md-3">
-                            <label class="form-label small">Salle</label>
-                            <select class="form-select" @bind="selSalle" @bind:after="LoadAsync">
-                                <option value="">— Toutes —</option>
-                                @foreach (var s in salles)
-                                {
-                                    <option value="@s.Id">@s.Code</option>
-                                }
-                            </select>
-                        </div>
-                    }
-                    <div class="col-md-3 d-flex gap-2">
-                        @if (CanEdit && selClasse != "" && selAnnee != "")
-                        {
-                            <button class="btn btn-success" disabled="@saving" @onclick="PublierAsync">
-                                @(saving ? "…" : "Publier (ET-03)")
-                            </button>
-                            <button class="btn btn-outline-success" disabled="@saving" @onclick="DepublierAsync">
-                                Dépublier
-                            </button>
-                        }
-                    </div>
-                </div>
-            </div>
+        <div class="kpis">
+            @Kpi("calendar", "blue", creneaux.Count, "Créneaux", "Sélection actuelle")
+            @Kpi("check-circle", "green", Publies, "Publiés", "Visibles par les étudiants")
+            @Kpi("edit", "yellow", creneaux.Count - Publies, "Brouillons", "En attente de publication")
+            @Kpi("alert", "red", HorsPlage, "Hors plage", "Non affichés dans la grille")
         </div>
+    }
+    else if (tab == "indisponibilites")
+    {
+        <div class="kpis kpis-3">
+            @Kpi("calendar", "blue", indisponibilites.Count, "Indisponibilités", "Toutes les déclarations")
+            @Kpi("alert", "yellow", indisponibilites.Count(i => i.Statut == "Ouverte"), "Ouvertes", "À traiter")
+            @Kpi("check-circle", "green", indisponibilites.Count(i => i.Statut != "Ouverte"), "Traitées", "Résolues")
+        </div>
+    }
 
-        @if (CanEdit && form is not null)
-        {
-            <EditForm Model="form" OnValidSubmit="SaveAsync" class="card border-0 shadow-sm mb-3">
-                <div class="card-body">
-                    <DataAnnotationsValidator />
-                    <div class="row g-2 align-items-end">
-                        <div class="col-md-4">
-                            <label class="form-label small">Enseignement</label>
-                            <InputSelect class="form-select" @bind-Value="form.EnseignementId">
-                                <option value="0">— Choisir —</option>
-                                @foreach (var e in enseignements)
-                                {
-                                    <option value="@e.Id">@e.MatiereCode — @e.Classe (@e.Annee)</option>
-                                }
-                            </InputSelect>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small">Jour</label>
-                            <InputSelect class="form-select" @bind-Value="form.Jour">
-                                @foreach (var j in Jours.All)
-                                {
-                                    <option value="@j">@j</option>
-                                }
-                            </InputSelect>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small">Début</label>
-                            <InputText class="form-control" type="time" step="300"
-                                       @bind-Value="form.HeureDebutText" />
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small">Fin</label>
-                            <InputText class="form-control" type="time" step="300"
-                                       @bind-Value="form.HeureFinText" />
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small">Salle</label>
-                            <InputSelect class="form-select" @bind-Value="form.SalleId">
-                                <option value="">— Aucune —</option>
-                                @foreach (var s in salles)
-                                {
-                                    <option value="@s.Id">@s.Code (@s.Capacite)</option>
-                                }
-                            </InputSelect>
-                        </div>
-                    </div>
-                    <div class="d-flex gap-2 mt-2">
-                        <button class="btn btn-primary" type="submit" disabled="@saving">
-                            @(saving ? "…" : (form.Id is null ? "Créer" : "Enregistrer"))
+    @* ---------- Onglets ---------- *@
+    <div class="seg" role="tablist">
+        <button role="tab" class="@(tab == "grille" ? "on" : "")" @onclick='() => SwitchTab("grille")'>Grille</button>
+        <button role="tab" class="@(tab == "ajustements" ? "on" : "")" title="RG-08" @onclick='() => SwitchTab("ajustements")'>Ajustements</button>
+        <button role="tab" class="@(tab == "indisponibilites" ? "on" : "")" title="ET-04" @onclick='() => SwitchTab("indisponibilites")'>Indisponibilités</button>
+    </div>
+
+    @* ====================== GRILLE ====================== *@
+    @if (tab == "grille")
+    {
+        <div class="data-card">
+            <div class="data-toolbar">
+                <div class="search-field">
+                    <Icon Name="search" Size="16" />
+                    <input placeholder="Filtrer (matière, salle, enseignant)…" aria-label="Filtrer"
+                           @bind="search" @bind:event="oninput" />
+                </div>
+
+                <select class="filter-select" aria-label="Classe" @bind="selClasse" @bind:after="OnFilterChanged">
+                    <option value="">Toutes les classes</option>
+                    @foreach (var c in classes) { <option value="@c.Id">@c.Code — @c.Libelle</option> }
+                </select>
+
+                <select class="filter-select" aria-label="Année" @bind="selAnnee" @bind:after="OnFilterChanged">
+                    <option value="">Toutes les années</option>
+                    @foreach (var a in annees) { <option value="@a.Id">@a.Libelle</option> }
+                </select>
+
+                <select class="filter-select" aria-label="Vue" title="ET-07" @bind="vue" @bind:after="OnFilterChanged">
+                    <option value="classe">Vue par classe</option>
+                    <option value="enseignant">Vue par enseignant</option>
+                    <option value="salle">Vue par salle</option>
+                </select>
+
+                @if (vue == "enseignant")
+                {
+                    <select class="filter-select" aria-label="Enseignant" @bind="selEnseignant" @bind:after="OnFilterChanged">
+                        <option value="">Tous les enseignants</option>
+                        @foreach (var t in enseignants) { <option value="@t.UserId">@t.Nom</option> }
+                    </select>
+                }
+                @if (vue == "salle")
+                {
+                    <select class="filter-select" aria-label="Salle" @bind="selSalle" @bind:after="OnFilterChanged">
+                        <option value="">Toutes les salles</option>
+                        @foreach (var s in salles) { <option value="@s.Id">@s.Code</option> }
+                    </select>
+                }
+
+                @if (CanEdit && selClasse != "" && selAnnee != "")
+                {
+                    <div class="page-actions ms-auto">
+                        <button class="btn-soft success" disabled="@saving" title="ET-03" @onclick="PublierAsync">
+                            @(saving ? "…" : "Publier")
                         </button>
-                        <button class="btn btn-outline-secondary" type="button" @onclick="() => form = null">Annuler</button>
-                        @if (formError is not null)
-                        {
-                            <span class="text-danger small align-self-center">@formError</span>
-                        }
+                        <button class="btn-soft" disabled="@saving" @onclick="DepublierAsync">Dépublier</button>
                     </div>
-                </div>
-            </EditForm>
-        }
-
-        @if (CanAjuster && ajustForm is not null && ajustCreneau is not null)
-        {
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-2 mb-2">
-                        <b>Ajustement — @ajustCreneau.Matiere (@ajustCreneau.Classe)</b>
-                        <span class="badge text-bg-light border">
-                            @ajustCreneau.Jour @ajustCreneau.HeureDebut.ToString("HH\\:mm")→@ajustCreneau.HeureFin.ToString("HH\\:mm")
-                        </span>
-                        <button class="btn btn-sm btn-outline-secondary ms-auto" @onclick="() => ajustForm = null">×</button>
-                    </div>
-                    <div class="row g-2 align-items-end">
-                        <div class="col-md-2">
-                            <label class="form-label small">Type (ET-05)</label>
-                            <InputSelect class="form-select" @bind-Value="ajustForm.Type">
-                                <option value="Report">Report</option>
-                                <option value="Remplacement">Remplacement</option>
-                                <option value="Changement de salle">Changement de salle</option>
-                            </InputSelect>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small">Nouveau jour</label>
-                            <InputSelect class="form-select" @bind-Value="ajustForm.NouveauJour">
-                                <option value="">— Identique —</option>
-                                @foreach (var j in Jours.All)
-                                {
-                                    <option value="@j">@j</option>
-                                }
-                            </InputSelect>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small">Nouvelle heure</label>
-                            <div class="input-group input-group-sm">
-                                <InputText class="form-control" type="time" step="300"
-                                           @bind-Value="ajustForm.NouvelleHeureDebutText" />
-                                <InputText class="form-control" type="time" step="300"
-                                           @bind-Value="ajustForm.NouvelleHeureFinText" />
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small">Nouvelle salle</label>
-                            <select class="form-select form-select-sm" @bind="ajustForm.NouvelleSalleId">
-                                <option value="">— Identique —</option>
-                                @foreach (var s in salles)
-                                {
-                                    <option value="@s.Id">@s.Code</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-md-4" style="@(ajustForm.Type == "Remplacement" ? "" : "display:none")">
-                            <label class="form-label small">Remplaçant (RG-12)</label>
-                            <select class="form-select form-select-sm" @bind="ajustForm.NouvelEnseignantId">
-                                <option value="">— Choisir —</option>
-                                @foreach (var t in enseignants)
-                                {
-                                    <option value="@t.UserId">@t.Nom</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label small">Motif (RG-08 — requis)</label>
-                            <input class="form-control form-control-sm" @bind="ajustForm.Motif"
-                                   placeholder="Congé, réunion, indisponibilité…" />
-                        </div>
-                        <div class="col-md-6 d-flex gap-2 align-items-end">
-                            <button class="btn btn-warning" disabled="@saving" @onclick="AjusterAsync">
-                                @(saving ? "…" : "Enregistrer l'ajustement")
-                            </button>
-                            @if (formError is not null)
-                            {
-                                <span class="text-danger small align-self-center">@formError</span>
-                            }
-                        </div>
-                    </div>
-                </div>
+                }
             </div>
-        }
 
-        @if (loadError is not null)
-        {
-            <div class="alert alert-danger">@loadError</div>
-        }
-        else if (selClasse == "" && vue == "classe")
-        {
-            <div class="text-center text-muted py-5">Choisissez une classe pour afficher la grille hebdomadaire.</div>
-        }
-        else if (loading)
-        {
-            <div class="text-center text-muted py-5">
-                <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
-            </div>
-        }
-        else
-        {
-            @* ---------- Grille hebdomadaire ---------- *@
-            <div class="card border-0 shadow-sm">
+            @if (loadError is not null)
+            {
+                <div class="alert alert-danger m-3" role="alert">@loadError</div>
+            }
+            else if (selClasse == "" && vue == "classe")
+            {
+                <EmptyState Kind="annee" Title="Aucune classe sélectionnée"
+                            Hint="Choisissez une classe pour afficher la grille hebdomadaire." />
+            }
+            else if (loading)
+            {
+                <div class="loading-state">
+                    <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
+                </div>
+            }
+            else
+            {
+                @if (HorsPlage > 0)
+                {
+                    <div class="notice-box warn" style="margin:1rem 1rem 0">
+                        @HorsPlage créneau(x) hors de la plage @Hm(Slots[0])–@Hm(Slots[^1].AddHours(1)) ne sont pas affichés dans la grille.
+                    </div>
+                }
+
                 <div class="table-responsive">
-                    <table class="table table-bordered mb-0" style="min-width:900px">
-                        <thead class="table-light">
+                    <table class="edt-table">
+                        <thead>
                             <tr>
-                                <th style="width:110px">Horaire</th>
-                                @foreach (var j in Jours.All)
-                                {
-                                    <th class="text-center">@j</th>
-                                }
+                                <th class="edt-hour">Horaire</th>
+                                @foreach (var j in Jours.All) { <th>@j</th> }
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var slot in Slots)
                             {
                                 <tr>
-                                    <td class="text-muted small text-center align-middle bg-light">
-                                        @slot.ToString("HH\\:mm")
-                                    </td>
+                                    <th scope="row" class="edt-hour">@Hm(slot)</th>
                                     @foreach (var j in Jours.All)
                                     {
-                                        var cell = cellulesCache.TryGetValue(j, out var lc)
-                                            ? lc.FirstOrDefault(c => c.HeureDebut == slot)
-                                            : null;
-                                        <td class="p-1 align-middle @(cell is null ? "" : "table-light")"
-                                            style="min-height:52px;height:52px">
-                                            @if (cell is not null)
+                                        <td>
+                                            @foreach (var cell in CellItems(j, slot))
                                             {
-                                                <div class="border rounded p-1 small position-relative h-100"
-                                                     style="border-left:4px solid @(cell.Statut == "Publie" ? "#198754" : "#6c757d") !important">
-                                                    <div class="fw-semibold">@cell.Matiere</div>
-                                                    <div class="text-muted">
-                                                        @cell.HeureDebut.ToString("HH\\:mm")→@cell.HeureFin.ToString("HH\\:mm")
+                                                <article class="edt-card @(cell.Statut == "Publie" ? "is-published" : "is-draft")"
+                                                         style="--h:@Hue(cell.Matiere)">
+                                                    <strong class="edt-title">@cell.Matiere</strong>
+                                                    <div class="edt-line">
+                                                        @Hm(cell.HeureDebut)→@Hm(cell.HeureFin)
                                                         @(cell.Salle is null ? "" : $"· {cell.Salle}")
                                                     </div>
+                                                    @if (vue != "classe")
+                                                    {
+                                                        <div class="edt-line">@cell.Classe</div>
+                                                    }
                                                     @if (cell.Enseignants.Count > 0)
                                                     {
-                                                        <div class="text-muted" style="font-size:.72rem">
-                                                            @string.Join(", ", cell.Enseignants)
-                                                        </div>
+                                                        <div class="edt-line edt-sub">@string.Join(", ", cell.Enseignants)</div>
                                                     }
-                                                    <div class="mt-1 d-flex gap-1">
+
+                                                    <div class="edt-actions">
                                                         @if (CanEdit)
                                                         {
-                                                            <button class="btn btn-sm btn-outline-primary py-0 px-1"
-                                                                    style="font-size:.7rem"
-                                                                    @onclick="() => OpenEdit(cell)">Modifier</button>
+                                                            <button type="button" title="Modifier" aria-label="Modifier"
+                                                                    @onclick="() => OpenEdit(cell)"><Icon Name="edit" Size="13" /></button>
                                                         }
                                                         @if (CanAjuster)
                                                         {
-                                                            <button class="btn btn-sm btn-outline-warning py-0 px-1"
-                                                                    style="font-size:.7rem"
-                                                                    @onclick="() => OpenAjustement(cell)">Ajuster</button>
+                                                            <button type="button" title="Ajuster" aria-label="Ajuster"
+                                                                    @onclick="() => OpenAjustement(cell)"><Icon Name="swap" Size="13" /></button>
                                                         }
                                                         @if (CanEdit)
                                                         {
-                                                            <button class="btn btn-sm btn-outline-danger py-0 px-1"
-                                                                    style="font-size:.7rem"
-                                                                    @onclick="() => DeleteAsync(cell)">×</button>
+                                                            <button type="button" class="danger" title="Supprimer" aria-label="Supprimer"
+                                                                    @onclick="() => toDelete = cell"><Icon Name="trash" Size="13" /></button>
                                                         }
                                                     </div>
-                                                </div>
+                                                </article>
                                             }
                                         </td>
                                     }
@@ -339,198 +194,324 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
 
-            @if (creneaux.Count == 0)
+                <div class="legend">
+                    <span><span class="dot published"></span> Publié</span>
+                    <span><span class="dot draft"></span> Brouillon</span>
+                    @if (creneaux.Count == 0)
+                    {
+                        <span class="ms-auto">Aucun créneau pour cette sélection.</span>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @* ====================== AJUSTEMENTS (RG-08) ====================== *@
+    @if (tab == "ajustements")
+    {
+        <div class="data-card">
+            <div class="data-toolbar">
+                <span class="toolbar-title">Ajustements enregistrés (@ajustements.Count)</span>
+            </div>
+            @if (loading)
             {
-                <div class="text-center text-muted py-4">Aucun créneau pour cette sélection.</div>
+                <div class="loading-state">
+                    <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
+                </div>
             }
             else
             {
-                <div class="text-muted small mt-2">
-                    @creneaux.Count créneau(x) — @creneaux.Count(c => c.Statut == "Publie") publié(s).
-                    Les conflits (enseignant, salle, classe, capacité, volume) sont bloqués à la création (RG-04 → RG-07).
-                </div>
-            }
-        }
-    }
-
-    @* ---------- Ajustements (RG-08) ---------- *@
-    @if (tab == "ajustements")
-    {
-        @if (loading)
-        {
-            <div class="text-center text-muted py-5">
-                <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
-            </div>
-        }
-        else
-        {
-            <div class="card border-0 shadow-sm">
+                var rows = Paged(ajustements);
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th class="ps-3">Date</th><th>Type</th><th>Avant</th><th>Après</th>
-                                <th>Motif</th><th>Auteur</th>
-                            </tr>
+                    <table class="data-table no-sticky">
+                        <thead>
+                            <tr><th>Date</th><th>Type</th><th>Avant</th><th>Après</th><th>Motif</th><th>Auteur</th></tr>
                         </thead>
                         <tbody>
-                            @foreach (var a in ajustements)
+                            @foreach (var a in rows)
                             {
                                 <tr @key="a.Id">
-                                    <td class="ps-3 small">@a.Date.ToString("dd/MM/yyyy HH:mm")</td>
-                                    <td><span class="badge text-bg-light border">@a.Type</span></td>
-                                    <td class="small text-muted">@a.AncienEtat</td>
-                                    <td class="small fw-semibold">@a.NouvelEtat</td>
-                                    <td class="small">@a.Motif</td>
-                                    <td class="small">@(a.Auteur ?? "—")</td>
+                                    <td class="nowrap">@a.Date.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td><span class="pill pill-neutral">@a.Type</span></td>
+                                    <td class="cell-muted">@a.AncienEtat</td>
+                                    <td><span class="cell-name">@a.NouvelEtat</span></td>
+                                    <td>@a.Motif</td>
+                                    <td class="cell-muted">@(a.Auteur ?? "—")</td>
                                 </tr>
                             }
-                            @if (ajustements.Count == 0)
+                            @if (pageTotal == 0)
                             {
-                                <tr><td colspan="6" class="text-center text-muted py-5">Aucun ajustement enregistré.</td></tr>
+                                <tr><td colspan="6"><EmptyState Kind="annee" Title="Aucun ajustement enregistré" /></td></tr>
                             }
                         </tbody>
                     </table>
                 </div>
-            </div>
-        }
-    }
-
-    @* ---------- Indisponibilités (ET-04) ---------- *@
-    @if (tab == "indisponibilites")
-    {
-        @if (CanAjuster && indispoForm is not null)
-        {
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-body">
-                    <div class="row g-2 align-items-end">
-                        <div class="col-md-3">
-                            <label class="form-label small">Enseignant</label>
-                            <select class="form-select" @bind="indispoForm.EnseignantId">
-                                <option value="0">— Choisir —</option>
-                                @foreach (var t in enseignants)
-                                {
-                                    <option value="@t.UserId">@t.Nom</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small">Du</label>
-                            <InputDate class="form-control" @bind-Value="indispoForm.DateDebut" />
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small">Au</label>
-                            <InputDate class="form-control" @bind-Value="indispoForm.DateFin" />
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label small">Motif</label>
-                            <input class="form-control" @bind="indispoForm.Motif" placeholder="Congé, maladie…" />
-                        </div>
-                        <div class="col-md-2 d-flex gap-2">
-                            <button class="btn btn-primary" disabled="@saving" @onclick="SaveIndispoAsync">
-                                @(saving ? "…" : "Signaler")
-                            </button>
-                            <button class="btn btn-outline-secondary" @onclick="() => indispoForm = null">×</button>
-                        </div>
-                    </div>
-                    @if (formError is not null)
-                    {
-                        <div class="text-danger small mt-2">@formError</div>
-                    }
-                </div>
-            </div>
-        }
-
-        <div class="d-flex mb-3">
-            <span class="fw-semibold align-self-center me-auto">
-                Indisponibilités signalées (@indisponibilites.Count)
-            </span>
-            @if (CanAjuster)
-            {
-                <button class="btn btn-primary" @onclick="() => indispoForm = new IndisponibiliteForm()">
-                    <Icon Name="plus" Size="16" /> Nouvelle indisponibilité
-                </button>
+                <Pager Total="pageTotal" @bind-Page="page" @bind-PageSize="pageSize" />
             }
         </div>
+    }
 
-        @if (loading)
-        {
-            <div class="text-center text-muted py-5">
-                <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
+    @* ====================== INDISPONIBILITÉS (ET-04) ====================== *@
+    @if (tab == "indisponibilites")
+    {
+        <div class="data-card">
+            <div class="data-toolbar">
+                <span class="toolbar-title">Indisponibilités signalées (@indisponibilites.Count)</span>
+                @if (CanAjuster)
+                {
+                    <button class="btn-brand" @onclick="OpenIndispo">
+                        <Icon Name="plus" Size="16" /> Nouvelle indisponibilité
+                    </button>
+                }
             </div>
-        }
-        else
-        {
-            <div class="card border-0 shadow-sm">
+            @if (loading)
+            {
+                <div class="loading-state">
+                    <div class="spinner-border spinner-border-sm me-2" role="status"></div> Chargement…
+                </div>
+            }
+            else
+            {
+                var rows = Paged(indisponibilites);
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
+                    <table class="data-table">
+                        <thead>
                             <tr>
-                                <th class="ps-3">Enseignant</th><th>Période</th><th>Motif</th>
-                                <th>Statut</th><th class="text-center">Créneaux impactés</th>
-                                <th class="text-end pe-3">Actions</th>
+                                <th>Enseignant</th><th>Période</th><th>Motif</th><th>Statut</th>
+                                <th class="text-center">Créneaux impactés</th><th class="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var i in indisponibilites)
+                            @foreach (var i in rows)
                             {
                                 <tr @key="i.Id">
-                                    <td class="ps-3">@i.Enseignant</td>
-                                    <td class="small">@i.DateDebut.ToString("dd/MM/yyyy") → @i.DateFin.ToString("dd/MM/yyyy")</td>
-                                    <td class="small">@i.Motif</td>
+                                    <td><span class="cell-name">@i.Enseignant</span></td>
+                                    <td class="cell-muted nowrap">@i.DateDebut.ToString("dd/MM/yyyy") → @i.DateFin.ToString("dd/MM/yyyy")</td>
+                                    <td>@i.Motif</td>
                                     <td>
-                                        @if (i.Statut == "Ouverte")
-                                        {
-                                            <span class="badge rounded-pill text-bg-warning">Ouverte</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge rounded-pill text-bg-success">Traitée</span>
-                                        }
+                                        @if (i.Statut == "Ouverte") { <span class="pill pill-warning">Ouverte</span> }
+                                        else { <span class="pill pill-success">Traitée</span> }
                                     </td>
-                                    <td class="text-center">
-                                        <span class="badge rounded-pill text-bg-light border">@i.NbCreneauxImpactes</span>
-                                    </td>
-                                    <td class="text-end text-nowrap pe-3">
-                                        <button class="btn btn-sm btn-outline-info"
-                                                @onclick="() => VoirImpactAsync(i)">Voir l'impact</button>
+                                    <td class="text-center"><span class="pill pill-neutral">@i.NbCreneauxImpactes</span></td>
+                                    <td class="text-end nowrap">
+                                        <button class="row-icon" title="Voir l'impact" aria-label="Voir l'impact"
+                                                @onclick="() => VoirImpactAsync(i)"><Icon Name="eye" Size="18" /></button>
                                         @if (CanEdit && i.Statut == "Ouverte")
                                         {
-                                            <button class="btn btn-sm btn-outline-success"
-                                                    @onclick="() => TraiterAsync(i)">Traiter</button>
+                                            <button class="btn-soft success" @onclick="() => TraiterAsync(i)">Traiter</button>
                                         }
                                     </td>
                                 </tr>
                             }
-                            @if (indisponibilites.Count == 0)
+                            @if (pageTotal == 0)
                             {
-                                <tr><td colspan="6" class="text-center text-muted py-5">Aucune indisponibilité.</td></tr>
+                                <tr><td colspan="6"><EmptyState Kind="enseignant" Title="Aucune indisponibilité" /></td></tr>
                             }
                         </tbody>
                     </table>
                 </div>
-            </div>
+                <Pager Total="pageTotal" @bind-Page="page" @bind-PageSize="pageSize" />
+            }
+        </div>
+    }
 
-            @if (impact is not null)
+    @* ================= MODALES ================= *@
+
+    @* ---------- Créneau ---------- *@
+    @if (CanEdit)
+    {
+        <Modal Show="@(form is not null)" Large="true" Busy="saving" OnClose="CloseForm"
+               Title="@(form?.Id is null ? "Nouveau créneau" : "Modifier le créneau")">
+            <EditForm Model="form" OnValidSubmit="SaveAsync">
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <div class="fg-12">
+                        <label class="field-label">Enseignement</label>
+                        <InputSelect class="field-input" @bind-Value="form!.EnseignementId">
+                            <option value="0">— Choisir —</option>
+                            @foreach (var e in enseignements)
+                            {
+                                <option value="@e.Id">@e.MatiereCode — @e.Classe (@e.Annee)</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="fg-4">
+                        <label class="field-label">Jour</label>
+                        <InputSelect class="field-input" @bind-Value="form!.Jour">
+                            @foreach (var j in Jours.All) { <option value="@j">@j</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="fg-4">
+                        <label class="field-label">Début</label>
+                        <InputText class="field-input" type="time" step="300" @bind-Value="form!.HeureDebutText" />
+                    </div>
+                    <div class="fg-4">
+                        <label class="field-label">Fin</label>
+                        <InputText class="field-input" type="time" step="300" @bind-Value="form!.HeureFinText" />
+                    </div>
+                    <div class="fg-12">
+                        <label class="field-label">Salle</label>
+                        <InputSelect class="field-input" @bind-Value="form!.SalleId">
+                            <option value="">— Aucune —</option>
+                            @foreach (var s in salles) { <option value="@s.Id">@s.Code (@s.Capacite)</option> }
+                        </InputSelect>
+                    </div>
+                </div>
+                <div class="form-hint">Les conflits (enseignant, salle, classe, capacité, volume) sont bloqués à l'enregistrement (RG-04 → RG-07).</div>
+                <ValidationSummary class="form-error modal-errors" />
+                @ModalFooter(form!.Id is null ? "Créer" : "Enregistrer")
+            </EditForm>
+        </Modal>
+
+        @* ---------- Suppression ---------- *@
+        <Modal Show="@(toDelete is not null)" Busy="busyAction" OnClose="CancelDelete" Title="Supprimer le créneau">
+            <p class="confirm-text">
+                Supprimer le créneau <b>@toDelete?.Matiere</b> (@toDelete?.Classe) du
+                <b>@toDelete?.Jour @(toDelete is null ? "" : Hm(toDelete.HeureDebut))</b> ?
+            </p>
+            <div class="modal-actions">
+                <button class="btn-ghost" type="button" disabled="@busyAction" @onclick="CancelDelete">Annuler</button>
+                <button class="btn-brand danger" type="button" disabled="@busyAction" @onclick="DeleteAsync">
+                    @(busyAction ? "Suppression…" : "Supprimer")
+                </button>
+            </div>
+        </Modal>
+    }
+
+    @* ---------- Ajustement (ET-05, RG-08) ---------- *@
+    @if (CanAjuster)
+    {
+        <Modal Show="@(ajustForm is not null && ajustCreneau is not null)" Large="true" Busy="saving" OnClose="CloseAjust"
+               Title="@($"Ajustement — {ajustCreneau?.Matiere}")">
+            @if (ajustForm is not null && ajustCreneau is not null)
             {
-                <div class="alert alert-info mt-3">
-                    <b>Créneaux impactés (@impact.Count)</b>
-                    <ul class="mb-0 small">
-                        @foreach (var c in impact)
-                        {
-                            <li>@c.Matiere — @c.Classe — @c.Jour @c.HeureDebut.ToString("HH\\:mm")→@c.HeureFin.ToString("HH\\:mm")</li>
-                        }
-                        @if (impact.Count == 0)
-                        {
-                            <li>Aucun créneau hebdomadaire impacté.</li>
-                        }
-                    </ul>
+                <p class="modal-sub">
+                    @ajustCreneau.Classe · @ajustCreneau.Jour @Hm(ajustCreneau.HeureDebut)→@Hm(ajustCreneau.HeureFin)
+                </p>
+                <div class="form-grid">
+                    <div class="fg-12">
+                        <label class="field-label" title="ET-05">Type</label>
+                        <InputSelect class="field-input" @bind-Value="ajustForm.Type">
+                            <option value="Report">Report</option>
+                            <option value="Remplacement">Remplacement</option>
+                            <option value="Changement de salle">Changement de salle</option>
+                        </InputSelect>
+                    </div>
+                    @if (ajustForm.Type == "Remplacement")
+                    {
+                        <div class="fg-12">
+                            <label class="field-label" title="RG-12">Remplaçant</label>
+                            <select class="field-input" @bind="ajustForm.NouvelEnseignantId">
+                                <option value="">— Choisir —</option>
+                                @foreach (var t in enseignants) { <option value="@t.UserId">@t.Nom</option> }
+                            </select>
+                        </div>
+                    }
+                    <div class="fg-12">
+                        <label class="field-label" title="RG-08">Motif (requis)</label>
+                        <input class="field-input" @bind="ajustForm.Motif" placeholder="Congé, réunion, indisponibilité…" />
+                    </div>
+                    <div class="fg-6">
+                        <label class="field-label">Nouveau jour</label>
+                        <InputSelect class="field-input" @bind-Value="ajustForm.NouveauJour">
+                            <option value="">— Identique —</option>
+                            @foreach (var j in Jours.All) { <option value="@j">@j</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="fg-6">
+                        <label class="field-label">Nouvelle salle</label>
+                        <select class="field-input" @bind="ajustForm.NouvelleSalleId">
+                            <option value="">— Identique —</option>
+                            @foreach (var s in salles) { <option value="@s.Id">@s.Code</option> }
+                        </select>
+                    </div>
+                    <div class="fg-6">
+                        <label class="field-label">Nouveau début</label>
+                        <InputText class="field-input" type="time" step="300" @bind-Value="ajustForm.NouvelleHeureDebutText" />
+                    </div>
+                    <div class="fg-6">
+                        <label class="field-label">Nouvelle fin</label>
+                        <InputText class="field-input" type="time" step="300" @bind-Value="ajustForm.NouvelleHeureFinText" />
+                    </div>
+                </div>
+                @if (formError is not null)
+                {
+                    <div class="form-error modal-errors" role="alert">@formError</div>
+                }
+                <div class="modal-actions">
+                    <button class="btn-ghost" type="button" disabled="@saving" @onclick="CloseAjust">Annuler</button>
+                    <button class="btn-brand" type="button" disabled="@saving" @onclick="AjusterAsync">
+                        @(saving ? "Enregistrement…" : "Enregistrer")
+                    </button>
                 </div>
             }
-        }
+        </Modal>
+
+        @* ---------- Indisponibilité (ET-04) ---------- *@
+        <Modal Show="@(indispoForm is not null)" Busy="saving" OnClose="CloseIndispo" Title="Nouvelle indisponibilité">
+            @if (indispoForm is not null)
+            {
+                <p class="modal-sub">Signalez la période pendant laquelle l'enseignant est absent.</p>
+                <div class="form-grid">
+                    <div class="fg-12">
+                        <label class="field-label">Enseignant</label>
+                        <select class="field-input" @bind="indispoForm.EnseignantId">
+                            <option value="0">— Choisir —</option>
+                            @foreach (var t in enseignants) { <option value="@t.UserId">@t.Nom</option> }
+                        </select>
+                    </div>
+                    <div class="fg-12">
+                        <label class="field-label">Motif</label>
+                        <input class="field-input" @bind="indispoForm.Motif" placeholder="Congé, maladie…" />
+                    </div>
+                    <div class="fg-6">
+                        <label class="field-label">Du</label>
+                        <InputDate class="field-input" @bind-Value="indispoForm.DateDebut" />
+                    </div>
+                    <div class="fg-6">
+                        <label class="field-label">Au</label>
+                        <InputDate class="field-input" @bind-Value="indispoForm.DateFin" />
+                    </div>
+                </div>
+                @if (formError is not null)
+                {
+                    <div class="form-error modal-errors" role="alert">@formError</div>
+                }
+                <div class="modal-actions">
+                    <button class="btn-ghost" type="button" disabled="@saving" @onclick="CloseIndispo">Annuler</button>
+                    <button class="btn-brand" type="button" disabled="@saving" @onclick="SaveIndispoAsync">
+                        @(saving ? "Enregistrement…" : "Signaler")
+                    </button>
+                </div>
+            }
+        </Modal>
     }
+
+    @* ---------- Impact d'une indisponibilité ---------- *@
+    <Modal Show="@(impact is not null)" OnClose="CloseImpact"
+           Title="@($"Créneaux impactés ({impact?.Count ?? 0})")">
+        @if (impact is not null)
+        {
+            @if (impact.Count == 0)
+            {
+                <EmptyState Kind="annee" Title="Aucun créneau impacté" Hint="Aucun créneau hebdomadaire n'est concerné." />
+            }
+            else
+            {
+                <ul class="impact-list">
+                    @foreach (var c in impact)
+                    {
+                        <li><b>@c.Matiere</b> — @c.Classe — @c.Jour @Hm(c.HeureDebut)→@Hm(c.HeureFin)</li>
+                    }
+                </ul>
+            }
+            <div class="modal-actions">
+                <button class="btn-ghost" type="button" @onclick="CloseImpact">Fermer</button>
+            </div>
+        }
+    </Modal>
+
 </RoleGuard>
 
 @code {
@@ -544,6 +525,7 @@
     private string tab = "grille";
     private bool loading = true;
     private bool saving;
+    private bool busyAction;
     private string? loadError;
     private string? formError;
 
@@ -562,12 +544,18 @@
     private string selEnseignant = "";
     private string selSalle = "";
     private string vue = "classe";
+    private string search = "";
 
     private CreneauFormEdt? form;
-    private Creneau? selected;
     private AjustementFormEdt? ajustForm;
     private Creneau? ajustCreneau;
     private IndisponibiliteForm? indispoForm;
+    private Creneau? toDelete;
+
+    // Pagination (onglets Ajustements et Indisponibilités)
+    private int page = 1;
+    private int pageSize = 10;
+    private int pageTotal;
 
     private Dictionary<string, List<Creneau>> cellulesCache =
         Jours.All.ToDictionary(j => j, j => new List<Creneau>());
@@ -577,6 +565,44 @@
     private bool CanAjuster =>
         Session.User?.Role is AcademieRoles.Responsable or AcademieRoles.Enseignant;
 
+    private int Publies => creneaux.Count(c => c.Statut == "Publie");
+
+    private int HorsPlage =>
+        creneaux.Count(c => c.HeureDebut < Slots[0] || c.HeureDebut >= Slots[^1].AddHours(1));
+
+    private static string Hm(TimeOnly t) => t.ToString("HH\\:mm");
+
+    // Carte statistique réutilisable
+    private RenderFragment Kpi(string icon, string tone, int value, string label, string sub) =>
+        @<div class="kpi">
+            <span class="kpi-ico @tone"><Icon Name="@icon" Size="22" /></span>
+            <div>
+                <div class="kpi-val">@value</div>
+                <div class="kpi-label">@label</div>
+                <div class="kpi-sub">@sub</div>
+            </div>
+        </div>;
+
+    private RenderFragment ModalFooter(string label) => @<text>
+        @if (formError is not null)
+        {
+            <div class="form-error modal-errors" role="alert">@formError</div>
+        }
+        <div class="modal-actions">
+            <button class="btn-ghost" type="button" disabled="@saving" @onclick="CloseForm">Annuler</button>
+            <button class="btn-brand" type="submit" disabled="@saving">@(saving ? "Enregistrement…" : label)</button>
+        </div>
+    </text>;
+
+    private List<T> Paged<T>(List<T> all)
+    {
+        pageTotal = all.Count;
+        var pages = Math.Max(1, (int)Math.Ceiling(pageTotal / (double)pageSize));
+        page = Math.Clamp(page, 1, pages);
+        return all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+    }
+
+    // ---------- Chargement ----------
     protected override async Task OnInitializedAsync()
     {
         try
@@ -599,10 +625,23 @@
         }
     }
 
+    private void CloseAll()
+    {
+        form = null;
+        ajustForm = null; ajustCreneau = null;
+        indispoForm = null;
+        toDelete = null;
+        impact = null;
+        formError = null;
+    }
+
     private async Task SwitchTab(string t)
     {
         tab = t;
-        formError = null;
+        page = 1;
+        CloseAll();
+        if (t == "grille") return;
+
         loading = true;
         try
         {
@@ -623,9 +662,14 @@
         }
     }
 
-    private async Task LoadAsync()
+    private Task RefreshAsync() => tab == "grille" ? LoadAsync() : SwitchTab(tab);
+
+    private Task OnFilterChanged() => LoadAsync();
+
+    // showSpinner = false : rafraîchit la grille sans la faire disparaître
+    private async Task LoadAsync(bool showSpinner = true)
     {
-        loading = true;
+        if (showSpinner) loading = true;
         loadError = null;
         try
         {
@@ -638,21 +682,13 @@
             int? salle = int.TryParse(selSalle, out var s2) ? s2 : null;
 
             if (vue == "classe" && classe is null)
-            {
                 creneaux = [];
-            }
             else if (vue == "enseignant")
-            {
                 creneaux = await EdtApi.GetAsync(null, enseignant, null, annee);
-            }
             else if (vue == "salle")
-            {
                 creneaux = await EdtApi.GetAsync(null, null, salle, annee);
-            }
             else
-            {
                 creneaux = await EdtApi.GetAsync(classe, null, null, annee);
-            }
 
             cellulesCache = Jours.All.ToDictionary(j => j, j => new List<Creneau>());
             foreach (var cr in creneaux)
@@ -661,9 +697,7 @@
                     list.Add(cr);
             }
             foreach (var key in cellulesCache.Keys.ToList())
-                cellulesCache[key] = cellulesCache[key]
-                    .OrderBy(c => c.HeureDebut)
-                    .ToList();
+                cellulesCache[key] = cellulesCache[key].OrderBy(x => x.HeureDebut).ToList();
         }
         catch (ApiException e)
         {
@@ -683,11 +717,48 @@
             show(e.Message);
     }
 
-    private Task OnClasseChange() => LoadAsync();
+    // Créneaux dont le début tombe dans l'heure de la ligne, filtrés par la recherche
+    private IEnumerable<Creneau> CellItems(string jour, TimeOnly slot)
+    {
+        if (!cellulesCache.TryGetValue(jour, out var list)) return [];
+        var end = slot.AddHours(1);
+        return list.Where(c => c.HeureDebut >= slot && c.HeureDebut < end && Matches(c));
+    }
+
+    private bool Matches(Creneau c)
+    {
+        if (string.IsNullOrWhiteSpace(search)) return true;
+        var q = search.Trim();
+        return (c.Matiere ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+            || (c.Salle ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+            || (c.Classe ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+            || c.Enseignants.Any(e => e.Contains(q, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // Teinte stable par matière (même matière = même couleur)
+    private static int Hue(string? s)
+    {
+        var h = 17;
+        foreach (var ch in s ?? "") h = unchecked(h * 31 + ch);
+        return Math.Abs(h % 360);
+    }
+
+    // ---------- Ouverture / fermeture des modales ----------
+    private void CloseForm() { form = null; formError = null; }
+    private void CloseAjust() { ajustForm = null; ajustCreneau = null; formError = null; }
+    private void CloseIndispo() { indispoForm = null; formError = null; }
+    private void CloseImpact() => impact = null;
+    private void CancelDelete() => toDelete = null;
+
+    private void OpenIndispo()
+    {
+        CloseAll();
+        indispoForm = new IndisponibiliteForm();
+    }
 
     private void OpenCreate()
     {
-        formError = null;
+        CloseAll();
         form = new CreneauFormEdt();
         if (int.TryParse(selClasse, out var c))
         {
@@ -699,8 +770,7 @@
 
     private void OpenEdit(Creneau cr)
     {
-        formError = null;
-        selected = cr;
+        CloseAll();
         form = new CreneauFormEdt
         {
             Id = cr.Id,
@@ -712,9 +782,17 @@
         };
     }
 
+    private void OpenAjustement(Creneau cr)
+    {
+        CloseAll();
+        ajustCreneau = cr;
+        ajustForm = new AjustementFormEdt();
+    }
+
+    // ---------- Actions ----------
     private async Task SaveAsync()
     {
-        if (form is null) return;
+        if (form is null || saving) return;
         if (!TryParseHeure(form.HeureDebutText, out var hd) ||
             !TryParseHeure(form.HeureFinText, out var hf))
         {
@@ -731,6 +809,7 @@
         formError = null;
         try
         {
+            var isNew = form.Id is null;
             var f = new CreneauForm
             {
                 Id = form.Id,
@@ -741,17 +820,16 @@
                 SalleId = form.SalleId
             };
 
-            if (form.Id is null) await EdtApi.CreateAsync(f);
-            else await EdtApi.UpdateAsync(form.Id.Value, f);
+            if (isNew) await EdtApi.CreateAsync(f);
+            else await EdtApi.UpdateAsync(form.Id!.Value, f);
 
-            Toast.Success(form.Id is null ? "Créneau créé." : "Créneau modifié.");
+            Toast.Success(isNew ? "Créneau créé." : "Créneau modifié.");
             form = null;
-            selected = null;
-            await LoadAsync();
+            await LoadAsync(showSpinner: false);
         }
         catch (ApiException e)
         {
-            // Conflit RG-04 → RG-07 : message explicite
+            // Conflit RG-04 → RG-07 : message explicite affiché dans la modale
             Fail(e, m => formError = m);
         }
         finally
@@ -760,17 +838,25 @@
         }
     }
 
-    private async Task DeleteAsync(Creneau cr)
+    private async Task DeleteAsync()
     {
+        if (toDelete is null || busyAction) return;
+        busyAction = true;
         try
         {
-            await EdtApi.DeleteAsync(cr.Id);
+            await EdtApi.DeleteAsync(toDelete.Id);
+            toDelete = null;
             Toast.Success("Créneau supprimé.");
-            await LoadAsync();
+            await LoadAsync(showSpinner: false);
         }
         catch (ApiException e)
         {
+            toDelete = null;
             Fail(e, m => Toast.Warning(m));
+        }
+        finally
+        {
+            busyAction = false;
         }
     }
 
@@ -781,7 +867,7 @@
         {
             var res = await EdtApi.PublierAsync(int.Parse(selClasse), int.Parse(selAnnee));
             Toast.Success(res?.Message ?? "Emploi du temps publié.");
-            await LoadAsync();
+            await LoadAsync(showSpinner: false);
         }
         catch (ApiException e)
         {
@@ -800,7 +886,7 @@
         {
             var res = await EdtApi.DepublierAsync(int.Parse(selClasse), int.Parse(selAnnee));
             Toast.Success(res?.Message ?? "Publication retirée.");
-            await LoadAsync();
+            await LoadAsync(showSpinner: false);
         }
         catch (ApiException e)
         {
@@ -812,16 +898,9 @@
         }
     }
 
-    private void OpenAjustement(Creneau cr)
-    {
-        formError = null;
-        ajustCreneau = cr;
-        ajustForm = new AjustementFormEdt();
-    }
-
     private async Task AjusterAsync()
     {
-        if (ajustForm is null || ajustCreneau is null) return;
+        if (ajustForm is null || ajustCreneau is null || saving) return;
         if (string.IsNullOrWhiteSpace(ajustForm.Motif))
         {
             formError = "Le motif est requis (RG-08).";
@@ -852,7 +931,7 @@
             Toast.Success("Ajustement enregistré et tracé (RG-08).");
             ajustForm = null;
             ajustCreneau = null;
-            await LoadAsync();
+            await LoadAsync(showSpinner: false);
         }
         catch (ApiException e)
         {
@@ -866,7 +945,7 @@
 
     private async Task SaveIndispoAsync()
     {
-        if (indispoForm is null) return;
+        if (indispoForm is null || saving) return;
         if (indispoForm.EnseignantId == 0)
         {
             formError = "Choisissez un enseignant.";

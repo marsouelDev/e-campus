@@ -606,7 +606,6 @@
                 @*  Pagination  *@
                 <div class="cl-foot">
                     <span class="cl-foot-info">
-                        Affichage @from–@to sur @total classe@(total > 1 ? "s" : "")
                     </span>
 
                     <div class="cl-pager">
@@ -708,12 +707,8 @@
         try
         {
             classes = await ClassApi.GetAllAcademiquesAsync(actives: false);
-
-            if (CanEdit)
-            {
-                filieres = await StructApi.GetFilieresAsync();
-                annees = await AnneeApi.GetAllAsync();
-            }
+            filieres = await StructApi.GetFilieresAsync();
+            annees = await AnneeApi.GetAllAsync();
         }
         catch (ApiException e)
         {
@@ -733,19 +728,36 @@
             show(e.Message);
     }
 
-    private void OpenCreate()
+    private async Task OpenCreate()
     {
         formError = null;
+        await EnsureRefsAsync();
         form = new ClasseAcademiqueForm
         {
             AnneeAcademiqueId = annees.FirstOrDefault(a => a.EstActive)?.Id
         };
     }
 
-    private void OpenEdit(ClasseAcademique c)
+    private async Task OpenEdit(ClasseAcademique c)
     {
         formError = null;
+        await EnsureRefsAsync();
         form = ClasseAcademiqueForm.From(c);
+    }
+
+    private async Task EnsureRefsAsync()
+    {
+        try
+        {
+            if (filieres.Count == 0)
+                filieres = await StructApi.GetFilieresAsync();
+            if (annees.Count == 0)
+                annees = await AnneeApi.GetAllAsync();
+        }
+        catch (ApiException e)
+        {
+            Fail(e, m => Toast.Warning(m));
+        }
     }
 
     private void CloseForm() => form = null;

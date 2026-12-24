@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using Microsoft.AspNetCore.Components.Forms;
 
 namespace Frontend.Models;
 
@@ -59,8 +58,14 @@ public sealed class PublicationForm
     public bool EnBrouillon { get; set; }
 
     public List<CiblageDto> Ciblages { get; set; } = [];
-    public List<IBrowserFile> Fichiers { get; set; } = [];
+    public List<FichierJointForm> Fichiers { get; set; } = [];
 }
+
+public sealed record FichierJointForm(
+    string Key,
+    string Name,
+    long Size,
+    string ContentType);
 
 public static class TypeCible
 {
@@ -68,8 +73,9 @@ public static class TypeCible
     public const string Enseignement = "Enseignement";
     public const string Matiere = "Matiere";
     public const string Profil = "Profil";
+    public const string Salle = "Salle";
 
-    public static readonly string[] All = [Classe, Enseignement, Matiere, Profil];
+    public static readonly string[] All = [Classe, Enseignement, Matiere, Profil, Salle];
 
     public static string Label(string type) => type switch
     {
@@ -77,6 +83,7 @@ public static class TypeCible
         Enseignement => "Enseignement",
         Matiere => "Matière",
         Profil => "Profil",
+        Salle => "Salle",
         _ => type,
     };
 }
@@ -102,4 +109,5 @@ public static class StatutPublication
         Archivee => "text-bg-warning",
         _ => "text-bg-secondary"
     };
+
 }

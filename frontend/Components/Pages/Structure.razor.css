@@ -1,0 +1,73 @@
+﻿/* ===== Modales : à coller à la fin de votre CSS existant ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(10, 15, 25, 0.5);
+  animation: modal-fade 0.15s ease;
+}
+.modal-box {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  background: var(--c-surface);
+  color: var(--c-text);
+  border: 1px solid var(--c-border);
+  border-radius: 0.9rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  animation: modal-pop 0.18s ease;
+}
+.modal-box.lg { max-width: 640px; }
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid var(--c-border);
+}
+.modal-heading {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--c-text);
+}
+.modal-close { font-size: 1.5rem; line-height: 1; }
+.modal-content-area { padding: 1.25rem; overflow-y: auto; }
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.modal-errors { margin: 0.75rem 0 0; }
+ul.modal-errors { padding-left: 1.1rem; }
+.modal-errors:empty { display: none; }
+.btn-brand:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.fg-8 { grid-column: span 12; }
+@media (min-width: 768px) {
+  .fg-12 { grid-column: span 12; }
+  .fg-8 { grid-column: span 8; }
+}
+
+@keyframes modal-fade { from { opacity: 0; } }
+@keyframes modal-pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay, .modal-box { animation: none; }
+}
+.ms-auto { margin-left: auto; }
+.mt-2 { margin-top: 0.5rem; }
+.fs-sm { font-size: 0.8rem; }
+.cell-primary { color: var(--c-primary); }
+.bordered-bottom { border-bottom: 1px solid var(--c-border); }
+.alt-bg { background: var(--c-surface-alt); }
+.align-end { display: flex; align-items: flex-end; }
+.nested-form { padding: 0.75rem 1rem; }

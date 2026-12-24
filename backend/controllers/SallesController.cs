@@ -4,6 +4,7 @@ using Backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace Backend.Controllers;
 
@@ -28,6 +29,52 @@ public class SallesController(ApplicationDbContext db, JournalService journal) :
     {
         var s = await db.Salles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         return s is null ? NotFound() : Ok(SalleResponse.From(s));
+    }
+
+    // GET api/v1/salles/mes-salles : salles où l'enseignant connecté a des créneaux (via affectations)
+    [HttpGet("mes-salles")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Enseignant},{Roles.Responsable}")]
+    public async Task<ActionResult<IEnumerable<SalleResponse>>> MesSalles()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userIdClaim is null || !int.TryParse(userIdClaim, out int userId))
+            return Unauthorized(new { message = "Utilisateur non identifié." });
+
+        var role = User.FindFirstValue(ClaimTypes.Role) ?? "";
+
+        // Admin et Responsable voient toutes les salles actives
+        if (role == Roles.Admin || role == Roles.Responsable)
+        {
+            var salles = await db.Salles.AsNoTracking()
+                .Where(s => s.IsActive)
+                .OrderBy(s => s.Code)
+                .Select(s => SalleResponse.From(s))
+                .ToListAsync();
+            return Ok(salles);
+        }
+
+        // Enseignant : uniquement les salles de ses créneaux via affectations actives
+        var enseignant = await db.TeacherProfiles.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.UserId == userId);
+        if (enseignant is null)
+            return Ok(Array.Empty<SalleResponse>());
+
+        var salleIds = await db.Creneaux.AsNoTracking()
+            .Where(c => db.Affectations.Any(a =>
+                a.EnseignantId == enseignant.UserId
+                && a.IsActive
+                && a.EnseignementId == c.EnseignementId))
+            .Select(c => c.SalleId)
+            .Distinct()
+            .ToListAsync();
+
+        var mesSalles = await db.Salles.AsNoTracking()
+            .Where(s => salleIds.Contains(s.Id) && s.IsActive)
+            .OrderBy(s => s.Code)
+            .Select(s => SalleResponse.From(s))
+            .ToListAsync();
+
+        return Ok(mesSalles);
     }
 
     [HttpPost]

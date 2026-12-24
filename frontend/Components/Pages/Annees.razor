@@ -1,230 +1,235 @@
 @page "/annees"
 @inject AnneeAcademieService AnneeApi
 @inject AuthSession Session
+@inject ToastService Toast
 
 <PageTitle>Années académiques · e-Campus</PageTitle>
 
 <RoleGuard Roles="@AcademieRoles.ReadAdminResponsable">
 
-@* ---------- En-tête ---------- *@
-<div class="d-flex flex-wrap align-items-center gap-2 mb-4">
-    <div class="me-auto">
-        <h1 class="h3 mb-0">Années académiques</h1>
-        <p class="text-muted small mb-0">
-            Créez, activez et clôturez les années ; découpez-les en périodes (semestres ou trimestres).
-        </p>
-    </div>
-    <AuthorizeView Roles="@AcademieRoles.Edit">
-        <button class="btn btn-primary" @onclick="OpenCreate">+ Nouvelle année</button>
-    </AuthorizeView>
-</div>
-
-@* ---------- Notification ---------- *@
-@if (notice is not null)
-{
-    <div class="alert @(noticeWarning ? "alert-warning" : "alert-success") alert-dismissible fade show shadow-sm" role="status">
-        @notice
-        <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => notice = null"></button>
-    </div>
-}
-
-@* ---------- Filtre ---------- *@
-<div class="card border-0 shadow-sm mb-3">
-    <div class="card-body py-3">
-        <div class="row g-2 align-items-center">
-            <div class="col-md-6">
-                <input class="form-control" placeholder="Rechercher une année (ex. 2026)…" @bind="search"
-                       @bind:event="oninput" />
-            </div>
-            <div class="col-md-6 text-md-end text-muted small">
-                @Filtered().Count / @annees.Count année(s)
-            </div>
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Années académiques</h1>
+            <p class="page-subtitle">Créez, activez et clôturez les années ; découpez-les en périodes (semestres ou trimestres).</p>
         </div>
     </div>
-</div>
 
-@* ---------- Contenu ---------- *@
-@if (loadError is not null)
-{
-    <div class="alert alert-danger d-flex align-items-center" role="alert">
-        <span class="me-auto">@loadError</span>
-        <button class="btn btn-sm btn-outline-danger" @onclick="LoadAsync">Réessayer</button>
-    </div>
-}
-else if (loading)
-{
-    <div class="text-center text-muted py-5">
-        <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
-        Chargement…
-    </div>
-}
-else
-{
-    var rows = Filtered();
-    <div class="card border-0 shadow-sm">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-3">Année</th>
-                        <th>Périodes</th>
-                        <th>Statut</th>
-                        <th class="text-end pe-3">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var a in rows)
-                    {
-                        <tr @key="a.Id">
-                            <td class="ps-3">
-                                <div class="fw-semibold">@a.Libelle</div>
-                                <div class="text-muted small">
-                                    @a.DateDebut.ToString("dd/MM/yyyy") → @a.DateFin.ToString("dd/MM/yyyy")
-                                </div>
-                            </td>
-                            <td>
-                                <button class="btn btn-sm btn-outline-secondary"
-                                        @onclick="() => TogglePeriodes(a.Id)">
-                                    @(expandedId == a.Id ? "Masquer" : "Afficher") (@a.Periodes.Count)
-                                </button>
-                            </td>
-                            <td>
-                                <span class="badge @StatutsAnnee.Badge(a.Statut)">@StatutsAnnee.Label(a.Statut)</span>
-                            </td>
-                            <td class="text-end text-nowrap pe-3">
-                                <AuthorizeView Roles="@AcademieRoles.Edit">
-                                    <Authorized>
-                                        @if (!a.EstCloturee)
-                                        {
-                                            <button class="btn btn-sm btn-outline-primary"
-                                                    @onclick="() => OpenEdit(a)">Modifier</button>
-                                            @if (!a.EstActive)
-                                            {
-                                                <button class="btn btn-sm btn-outline-success"
-                                                        @onclick="() => ActiverAsync(a)">Activer</button>
-                                            }
-                                            <button class="btn btn-sm btn-outline-warning"
-                                                    @onclick="() => toClose = a">Clôturer</button>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted small">Lecture seule</span>
-                                        }
-                                    </Authorized>
-                                    <NotAuthorized>
-                                        <span class="text-muted small">Lecture seule</span>
-                                    </NotAuthorized>
-                                </AuthorizeView>
-                            </td>
+    @if (loadError is not null)
+    {
+        <div class="alert alert-danger d-flex align-items-center" role="alert">
+            <span class="me-auto">@loadError</span>
+            <button class="btn btn-sm btn-outline-danger" @onclick="LoadAsync">Réessayer</button>
+        </div>
+    }
+    else if (loading)
+    {
+        <div class="loading-state">
+            <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div> Chargement…
+        </div>
+    }
+    else
+    {
+        var rows = Paged(Filtered());
+
+        <div class="data-card">
+            <div class="data-toolbar">
+                <div class="search-field">
+                    <Icon Name="search" Size="16" />
+                    <input placeholder="Rechercher une année (ex. 2026)…" @bind="search" @bind:event="oninput" @bind:after="ResetPage" />
+                </div>
+                <span class="cell-muted fs-sm">@Filtered().Count / @annees.Count année(s)</span>
+                @if (CanEdit)
+                {
+                    <div class="ms-auto">
+                        <button class="btn-brand" @onclick="OpenCreate"><Icon Name="plus" Size="16" /> Nouvelle année</button>
+                    </div>
+                }
+            </div>
+
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Année</th>
+                            <th class="text-center">Périodes</th>
+                            <th>Statut</th>
+                            <th class="text-end">Actions</th>
                         </tr>
-
-                        @* ---------- Détail des périodes ---------- *@
-                        @if (expandedId == a.Id)
+                    </thead>
+                    <tbody>
+                        @foreach (var a in rows)
                         {
-                            <tr>
-                                <td colspan="4" class="bg-light ps-4 pe-3 py-3">
-                                    <div class="d-flex align-items-center gap-2 mb-2">
-                                        <span class="fw-semibold small text-uppercase text-muted me-auto">
-                                            Périodes de @a.Libelle
-                                        </span>
-                                        <AuthorizeView Roles="@AcademieRoles.Edit">
-                                            @if (!a.EstCloturee)
-                                            {
-                                                <button class="btn btn-sm btn-primary"
-                                                        @onclick="() => OpenCreatePeriode(a)">+ Ajouter</button>
-                                            }
-                                        </AuthorizeView>
-                                    </div>
-
-                                    @if (a.Periodes.Count == 0)
+                            <tr @key="a.Id">
+                                <td>
+                                    <div class="cell-name cell-primary">@a.Libelle</div>
+                                    <div class="cell-sub">@a.DateDebut.ToString("dd/MM/yyyy") → @a.DateFin.ToString("dd/MM/yyyy")</div>
+                                </td>
+                                <td class="text-center">
+                                    <button class="btn-soft" @onclick="() => TogglePeriodes(a.Id)">
+                                        @a.Periodes.Count période(s) @(expandedId == a.Id ? "▴" : "▾")
+                                    </button>
+                                </td>
+                                <td>
+                                    <span class="pill @StatutPill(a)">@StatutsAnnee.Label(a.Statut)</span>
+                                </td>
+                                <td class="text-end nowrap">
+                                    @if (CanEdit && !a.EstCloturee)
                                     {
-                                        <div class="text-muted small">Aucune période définie pour cette année.</div>
+                                        <button class="row-icon" title="Modifier" @onclick="() => OpenEdit(a)"><Icon Name="edit" Size="17" /></button>
+                                        @if (!a.EstActive)
+                                        {
+                                            <button class="btn-soft success" @onclick="() => ActiverAsync(a)">Activer</button>
+                                        }
+                                        <button class="btn-soft warning" @onclick="() => toClose = a">Clôturer</button>
                                     }
                                     else
                                     {
-                                        <div class="table-responsive">
-                                            <table class="table table-sm align-middle bg-white border rounded mb-0">
-                                                <thead>
-                                                    <tr class="table-light">
-                                                        <th class="ps-3">Période</th>
-                                                        <th>Début</th>
-                                                        <th>Fin</th>
-                                                        <th class="text-end pe-3">Actions</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @foreach (var p in a.Periodes)
-                                                    {
-                                                        <tr @key="p.Id">
-                                                            <td class="ps-3">@p.Libelle</td>
-                                                            <td>@p.DateDebut.ToString("dd/MM/yyyy")</td>
-                                                            <td>@p.DateFin.ToString("dd/MM/yyyy")</td>
-                                                            <td class="text-end text-nowrap pe-3">
-                                                                <AuthorizeView Roles="@AcademieRoles.Edit">
-                                                                    @if (!a.EstCloturee)
-                                                                    {
-                                                                        <button class="btn btn-sm btn-outline-primary"
-                                                                                @onclick="() => OpenEditPeriode(a, p)">
-                                                                            Modifier
-                                                                        </button>
-                                                                        <button class="btn btn-sm btn-outline-danger"
-                                                                                @onclick="() => toDeletePeriode = (a, p)">
-                                                                            Supprimer
-                                                                        </button>
-                                                                    }
-                                                                </AuthorizeView>
-                                                            </td>
-                                                        </tr>
-                                                    }
-                                                </tbody>
-                                            </table>
-                                        </div>
+                                        <span class="cell-muted fs-sm">Lecture seule</span>
                                     }
                                 </td>
                             </tr>
+
+                            @if (expandedId == a.Id)
+                            {
+                                <tr class="detail-row">
+                                    <td colspan="4">
+                                        <div class="period-head">
+                                            <span class="period-title">Périodes de @a.Libelle</span>
+                                            @if (CanEdit && !a.EstCloturee)
+                                            {
+                                                <button class="btn-soft success" @onclick="() => OpenCreatePeriode(a)">+ Ajouter une période</button>
+                                            }
+                                        </div>
+
+                                        @if (a.Periodes.Count == 0)
+                                        {
+                                            <div class="cell-muted fs-sm">Aucune période définie pour cette année.</div>
+                                        }
+                                        else
+                                        {
+                                            <div class="period-box">
+                                                <div class="table-responsive">
+                                                    <table class="data-table compact">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Période</th>
+                                                                <th>Début</th>
+                                                                <th>Fin</th>
+                                                                <th class="text-end">Actions</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach (var p in a.Periodes)
+                                                            {
+                                                                <tr @key="p.Id">
+                                                                    <td><span class="cell-name">@p.Libelle</span></td>
+                                                                    <td class="cell-muted">@p.DateDebut.ToString("dd/MM/yyyy")</td>
+                                                                    <td class="cell-muted">@p.DateFin.ToString("dd/MM/yyyy")</td>
+                                                                    <td class="text-end nowrap">
+                                                                        @if (CanEdit && !a.EstCloturee)
+                                                                        {
+                                                                            <button class="row-icon" title="Modifier" @onclick="() => OpenEditPeriode(a, p)"><Icon Name="edit" Size="17" /></button>
+                                                                            <button class="row-icon danger" title="Supprimer" @onclick="() => toDeletePeriode = (a, p)"><Icon Name="trash" Size="17" /></button>
+                                                                        }
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        }
+                                    </td>
+                                </tr>
+                            }
                         }
-                    }
 
-                    @if (rows.Count == 0)
-                    {
-                        <tr>
-                            <td colspan="4" class="text-center text-muted py-5">
-                                Aucune année académique pour le moment.
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                        @if (pageTotal == 0)
+                        {
+                            <tr><td colspan="4"><EmptyState Kind="annee" Title="Aucune année académique" Hint="@(CanEdit ? "Cliquez sur « Nouvelle année » pour en créer une." : null)" /></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <Pager Total="pageTotal" @bind-Page="page" @bind-PageSize="pageSize" />
         </div>
-    </div>
-}
+    }
 
-@* ---------- Modales ---------- *@
-@if (form is not null)
-{
-    <AnneeFormModal Form="form" Busy="saving" Error="@formError"
-                    OnSave="SaveAsync" OnCancel="() => form = null" />
-}
+    @* ================= MODALES ================= *@
+    @if (CanEdit)
+    {
+        <Modal Show="@(form is not null)" Large="true" Busy="saving" OnClose="CloseForms"
+               Title="@(form?.IsEdit == true ? "Modifier l'année académique" : "Nouvelle année académique")">
+            <EditForm Model="form" OnValidSubmit="SaveAsync">
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <div class="fg-12">
+                        <label class="field-label">Libellé</label>
+                        <InputText class="field-input" @bind-Value="form!.Libelle" placeholder="Ex. 2026-2027" />
+                    </div>
+                    <div class="fg-6">
+                        <label class="field-label">Date de début</label>
+                        <InputDate class="field-input" @bind-Value="form!.DateDebut" />
+                    </div>
+                    <div class="fg-6">
+                        <label class="field-label">Date de fin</label>
+                        <InputDate class="field-input" @bind-Value="form!.DateFin" />
+                    </div>
+                </div>
+                <ValidationSummary class="form-error modal-errors" />
+                @ModalFooter(form!.IsEdit ? "Enregistrer" : "Créer")
+            </EditForm>
+        </Modal>
 
-@if (periodeForm is not null)
-{
-    <PeriodeFormModal Form="periodeForm" Busy="saving" Error="@formError"
-                      OnSave="SavePeriodeAsync" OnCancel="() => periodeForm = null" />
-}
+        <Modal Show="@(periodeForm is not null)" Large="true" Busy="saving" OnClose="CloseForms"
+               Title="@(periodeForm?.IsEdit == true ? "Modifier la période" : "Nouvelle période")">
+            <EditForm Model="periodeForm" OnValidSubmit="SavePeriodeAsync">
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <div class="fg-12">
+                        <label class="field-label">Libellé</label>
+                        <InputText class="field-input" @bind-Value="periodeForm!.Libelle" placeholder="Ex. Semestre 1" />
+                    </div>
+                    <div class="fg-6">
+                        <label class="field-label">Date de début</label>
+                        <InputDate class="field-input" @bind-Value="periodeForm!.DateDebut" />
+                    </div>
+                    <div class="fg-6">
+                        <label class="field-label">Date de fin</label>
+                        <InputDate class="field-input" @bind-Value="periodeForm!.DateFin" />
+                    </div>
+                </div>
+                <ValidationSummary class="form-error modal-errors" />
+                @ModalFooter(periodeForm!.IsEdit ? "Enregistrer" : "Ajouter")
+            </EditForm>
+        </Modal>
 
-<ConfirmModal Show="@(toClose is not null)" Title="Clôturer l'année académique" ConfirmText="Clôturer"
-              ConfirmClass="btn-warning" Busy="busyAction" OnConfirm="CloseAsync"
-              OnCancel="() => toClose = null">
-    Clôturer <b>@toClose?.Libelle</b> ? L'année passera en <b>lecture seule</b> : plus aucune modification
-    (y compris des périodes) ne sera possible. Cette action est définitive.
-</ConfirmModal>
+        <Modal Show="@(toClose is not null)" Busy="busyAction" OnClose="CancelClose" Title="Clôturer l'année académique">
+            <p class="confirm-text">
+                Clôturer <b>@toClose?.Libelle</b> ? L'année passera en <b>lecture seule</b> : plus aucune
+                modification (y compris des périodes) ne sera possible. Cette action est définitive.
+            </p>
+            <div class="modal-actions">
+                <button class="btn-ghost" type="button" disabled="@busyAction" @onclick="CancelClose">Annuler</button>
+                <button class="btn-brand warn" type="button" disabled="@busyAction" @onclick="CloseAsync">
+                    @(busyAction ? "Clôture…" : "Clôturer")
+                </button>
+            </div>
+        </Modal>
 
-<ConfirmModal Show="@(toDeletePeriode is not null)" Title="Supprimer la période" ConfirmText="Supprimer"
-              Busy="busyAction" OnConfirm="DeletePeriodeAsync"
-              OnCancel="() => toDeletePeriode = null">
-    Supprimer la période <b>@toDeletePeriode?.Item2.Libelle</b> de l'année
-    <b>@toDeletePeriode?.Item1.Libelle</b> ?
-</ConfirmModal>
+        <Modal Show="@(toDeletePeriode is not null)" Busy="busyAction" OnClose="CancelDeletePeriode" Title="Supprimer la période">
+            <p class="confirm-text">
+                Supprimer la période <b>@toDeletePeriode?.Item2.Libelle</b> de l'année
+                <b>@toDeletePeriode?.Item1.Libelle</b> ?
+            </p>
+            <div class="modal-actions">
+                <button class="btn-ghost" type="button" disabled="@busyAction" @onclick="CancelDeletePeriode">Annuler</button>
+                <button class="btn-brand danger" type="button" disabled="@busyAction" @onclick="DeletePeriodeAsync">
+                    @(busyAction ? "Suppression…" : "Supprimer")
+                </button>
+            </div>
+        </Modal>
+    }
 
 </RoleGuard>
 
@@ -233,9 +238,6 @@ else
     private string search = "";
     private bool loading = true;
     private string? loadError;
-
-    private string? notice;
-    private bool noticeWarning;
 
     private AnneeForm? form;
     private PeriodeForm? periodeForm;
@@ -248,7 +250,31 @@ else
 
     private int? expandedId;   // année dont les périodes sont affichées
 
+    // Pagination
+    private int page = 1;
+    private int pageSize = 10;
+    private int pageTotal;
+
+    private bool CanEdit =>
+        Session.User?.Role is { } role &&
+        AcademieRoles.Edit.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Contains(role);
+
+    private RenderFragment ModalFooter(string label) => @<text>
+        @if (formError is not null)
+        {
+            <div class="form-error modal-errors" role="alert">@formError</div>
+        }
+        <div class="modal-actions">
+            <button class="btn-ghost" type="button" disabled="@saving" @onclick="CloseForms">Annuler</button>
+            <button class="btn-brand" type="submit" disabled="@saving">@(saving ? "Enregistrement…" : label)</button>
+        </div>
+    </text>;
+
     protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private static string StatutPill(Annee a) =>
+        a.EstCloturee ? "pill-neutral" : a.EstActive ? "pill-success" : "pill-warning";
 
     private List<Annee> Filtered()
     {
@@ -257,6 +283,16 @@ else
             ? annees
             : annees.Where(a => a.Libelle.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
     }
+
+    private List<T> Paged<T>(List<T> all)
+    {
+        pageTotal = all.Count;
+        var pages = Math.Max(1, (int)Math.Ceiling(pageTotal / (double)pageSize));
+        page = Math.Clamp(page, 1, pages);
+        return all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+    }
+
+    private void ResetPage() => page = 1;
 
     private void TogglePeriodes(int id) => expandedId = expandedId == id ? null : id;
 
@@ -287,8 +323,8 @@ else
 
     private void Notify(string message, bool warning = false)
     {
-        notice = message;
-        noticeWarning = warning;
+        if (warning) Toast.Warning(message);
+        else Toast.Success(message);
     }
 
     // Remplace l'année retournée par l'API dans la liste locale
@@ -300,22 +336,32 @@ else
         else annees.Insert(0, updated);
     }
 
+    private void CloseForms()
+    {
+        form = null;
+        periodeForm = null;
+        formError = null;
+    }
+
+    private void CancelClose() => toClose = null;
+    private void CancelDeletePeriode() => toDeletePeriode = null;
+
     // ---------- Années ----------
     private void OpenCreate()
     {
-        formError = null;
+        CloseForms();
         form = new AnneeForm();
     }
 
     private void OpenEdit(Annee a)
     {
-        formError = null;
+        CloseForms();
         form = AnneeForm.From(a);
     }
 
     private async Task SaveAsync()
     {
-        if (form is null) return;
+        if (form is null || saving) return;
         saving = true;
         formError = null;
         try
@@ -385,7 +431,7 @@ else
     // ---------- Périodes ----------
     private void OpenCreatePeriode(Annee a)
     {
-        formError = null;
+        CloseForms();
         periodeForm = new PeriodeForm
         {
             AnneeId = a.Id,
@@ -396,13 +442,13 @@ else
 
     private void OpenEditPeriode(Annee a, Periode p)
     {
-        formError = null;
+        CloseForms();
         periodeForm = PeriodeForm.From(a.Id, p);
     }
 
     private async Task SavePeriodeAsync()
     {
-        if (periodeForm is null) return;
+        if (periodeForm is null || saving) return;
         saving = true;
         formError = null;
         try

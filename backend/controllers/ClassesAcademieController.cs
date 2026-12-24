@@ -1,15 +1,14 @@
 using Backend.Data;
 using Backend.Models;
+using Backend.Models.DTOs;
 using Backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims; // ✅ AJOUTÉ : Nécessaire pour FindFirstValue
 
 namespace Backend.Controllers;
 
-// SP-02 / SP-07 : classes v1 du module e-Académie, rattachées à une filière,
-// un niveau et une année (RG-02). Le controller e-Babillard (api/classes)
-// reste intact et continue de fonctionner sur les mêmes données.
 [ApiController]
 [Route("api/v1/classes")]
 [Authorize]
@@ -66,20 +65,15 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
         if (req.AnneeAcademiqueId.HasValue && !await db.AnneesAcademiques.AnyAsync(a => a.Id == req.AnneeAcademiqueId))
             return BadRequest(new { message = "L'année académique sélectionnée est introuvable." });
 
-        // RG-02 : le niveau doit appartenir à la filière choisie
         if (req.FiliereId.HasValue && req.NiveauId.HasValue)
         {
-            var niveauOk = await db.Niveaux
-                .AnyAsync(n => n.Id == req.NiveauId && n.FiliereId == req.FiliereId);
+            var niveauOk = await db.Niveaux.AnyAsync(n => n.Id == req.NiveauId && n.FiliereId == req.FiliereId);
             if (!niveauOk)
                 return BadRequest(new { message = "Ce niveau n'appartient pas à la filière sélectionnée." });
         }
 
-        // Synchronisation des chaînes lisibles (e-Babillard) avec les références
-        var filiere = req.FiliereId.HasValue
-            ? await db.Filieres.AsNoTracking().FirstAsync(f => f.Id == req.FiliereId) : null;
-        var niveau = req.NiveauId.HasValue
-            ? await db.Niveaux.AsNoTracking().FirstAsync(n => n.Id == req.NiveauId) : null;
+        var filiere = req.FiliereId.HasValue ? await db.Filieres.AsNoTracking().FirstAsync(f => f.Id == req.FiliereId) : null;
+        var niveau = req.NiveauId.HasValue ? await db.Niveaux.AsNoTracking().FirstAsync(n => n.Id == req.NiveauId) : null;
 
         var classe = new Classe
         {
@@ -100,7 +94,7 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
             (filiere is null ? "" : $", filière « {filiere.Intitule} »") +
             (niveau is null ? "" : $", niveau « {niveau.Intitule} »"));
 
-        return CreatedAtAction(nameof(GetOne), new { id = classe.Id }, await Response(classe));
+        return CreatedAtAction(nameof(GetOne), new { id = classe.Id }, await GetClasseDetailAsync(classe));
     }
 
     [HttpPut("{id:int}")]
@@ -115,7 +109,6 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
             .FirstOrDefaultAsync(c => c.Id == id);
         if (classe is null) return NotFound();
 
-        // RG-10 : année clôturée = lecture seule
         if (classe.AnneeAcademique?.Statut == StatutsAnnee.Cloturee)
             return BadRequest(new { message = "Cette classe est rattachée à une année clôturée (lecture seule)." });
 
@@ -136,16 +129,13 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
 
         if (req.FiliereId.HasValue && req.NiveauId.HasValue)
         {
-            var niveauOk = await db.Niveaux
-                .AnyAsync(n => n.Id == req.NiveauId && n.FiliereId == req.FiliereId);
+            var niveauOk = await db.Niveaux.AnyAsync(n => n.Id == req.NiveauId && n.FiliereId == req.FiliereId);
             if (!niveauOk)
                 return BadRequest(new { message = "Ce niveau n'appartient pas à la filière sélectionnée." });
         }
 
-        var filiere = req.FiliereId.HasValue
-            ? await db.Filieres.AsNoTracking().FirstAsync(f => f.Id == req.FiliereId) : null;
-        var niveau = req.NiveauId.HasValue
-            ? await db.Niveaux.AsNoTracking().FirstAsync(n => n.Id == req.NiveauId) : null;
+        var filiere = req.FiliereId.HasValue ? await db.Filieres.AsNoTracking().FirstAsync(f => f.Id == req.FiliereId) : null;
+        var niveau = req.NiveauId.HasValue ? await db.Niveaux.AsNoTracking().FirstAsync(n => n.Id == req.NiveauId) : null;
 
         var avant = $"{classe.Libelle} ({classe.Code})";
         classe.Code = code;
@@ -158,10 +148,25 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
         if (req.IsActive.HasValue) classe.IsActive = req.IsActive.Value;
         await db.SaveChangesAsync();
 
-        await journal.LogAsync(User, "Modification", nameof(Classe), id,
-            $"Classe modifiée : {avant} → {libelle} ({code})");
+        await journal.LogAsync(User, "Modification", nameof(Classe), id, $"Classe modifiée : {avant} → {libelle} ({code})");
 
-        return Ok(await Response(classe));
+        return Ok(await GetClasseDetailAsync(classe));
+    }
+
+    // ✅ CORRECTION : Utilisation de ClasseAcademiqueResponse et du bon using
+    [HttpGet("mes-classes")]
+    [Authorize(Roles = Roles.Enseignant)]
+    public async Task<ActionResult<List<ClasseAcademiqueResponse>>> GetMesClasses()
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        
+        var classes = await db.Affectations
+            .Where(a => a.EnseignantId == userId && a.IsActive)
+            .Select(a => a.Enseignement.Classe)
+            .Distinct()
+            .ToListAsync();
+
+        return Ok(classes.Select(ClasseAcademiqueResponse.From).ToList());
     }
 
     [HttpDelete("{id:int}")]
@@ -182,19 +187,18 @@ public class ClassesAcademieController(ApplicationDbContext db, JournalService j
             return BadRequest(new { message = $"Impossible de supprimer : {nb} étudiant(s) actif(s) dans cette classe." });
 
         if (await db.Enseignements.AnyAsync(e => e.ClasseId == id))
-            return BadRequest(new { message =
-                "Impossible de supprimer : des enseignements sont programmés dans cette classe." });
+            return BadRequest(new { message = "Impossible de supprimer : des enseignements sont programmés dans cette classe." });
 
         classe.IsActive = false;
         await db.SaveChangesAsync();
 
-        await journal.LogAsync(User, "Désactivation", nameof(Classe), id,
-            $"Classe « {classe.Libelle} » ({classe.Code}) désactivée");
+        await journal.LogAsync(User, "Désactivation", nameof(Classe), id, $"Classe « {classe.Libelle} » ({classe.Code}) désactivée");
 
         return NoContent();
     }
 
-    private async Task<ClasseAcademiqueResponse> Response(Classe c) =>
+    // ✅ CORRECTION : Renommé pour éviter le conflit avec ControllerBase.Response
+    private async Task<ClasseAcademiqueResponse> GetClasseDetailAsync(Classe c) =>
         ClasseAcademiqueResponse.From(await db.Classes.AsNoTracking()
             .Include(x => x.FiliereRef)
             .Include(x => x.NiveauRef)

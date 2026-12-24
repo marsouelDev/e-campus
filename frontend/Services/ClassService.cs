@@ -33,11 +33,17 @@ public sealed class ClassService(ApiClient api)
         };
         await api.SendAsync<object>(HttpMethod.Put, $"classes/{id}", body);
     }
+/// Récupère uniquement les classes dans lesquelles l'enseignant connecté est affecté.
+public async Task<List<ClasseResponse>> GetMesClassesAsync()
+{
+    // Appelle un endpoint backend dédié (voir Étape 3)
+    return await api.GetAsync<List<ClasseResponse>>("classes/mes-classes") ?? [];
+}
 
     public Task DeleteAsync(int id) =>
         api.SendAsync<object>(HttpMethod.Delete, $"classes/{id}");
 
-    // ---------- e-Académie (api/v1/classes) : Filière / Niveau / Année ----------
+    //  e-Académie (api/v1/classes) : Filière / Niveau / Année 
 
     public async Task<List<ClasseAcademique>> GetAllAcademiquesAsync(bool actives = false, int? annee = null) =>
         await api.GetAsync<List<ClasseAcademique>>(
@@ -59,6 +65,7 @@ public sealed class ClassService(ApiClient api)
         filiereId = f.FiliereId, niveauId = f.NiveauId, anneeAcademiqueId = f.AnneeAcademiqueId,
         isActive = f.IsActive
     };
+
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

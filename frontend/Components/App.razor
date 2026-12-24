@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["Frontend.styles.css"]" />
     <link rel="stylesheet" href="@Assets["css/pages.css"]" />
+    <link rel="stylesheet" href="@Assets["css/ecampus-ui.css"]" />
     <ImportMap />
     <link rel="icon" type="image/png" href="Logo.png" />
     <HeadOutlet @rendermode="NoPrerender" />
@@ -21,90 +22,144 @@
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 
-    <script>
-        /**
-         * ✅ Lit un fichier IBrowserFile en base64 (pour preview rapide)
-         */
-        window.readFileAsBase64 = async (file, maxSize) => {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result);
-                reader.onerror = reject;
-                reader.readAsDataURL(file.slice(0, maxSize));
+ <script>
+    /**
+     * Conserve les vrais objets File du navigateur (ils ne sont pas sérialisables vers .NET).
+     * Permet la prévisualisation locale et l'upload direct sans faire transiter les octets par SignalR.
+     */
+    window.pubFiles = (() => {
+        const files = new Map();
+        const urls = new Map();
+        let seq = 0;
+
+        const remove = (key) => {
+            files.delete(key);
+            const url = urls.get(key);
+            if (url) {
+                URL.revokeObjectURL(url);
+                urls.delete(key);
+            }
+        };
+
+        return {
+            pick(inputId) {
+                const input = document.getElementById(inputId);
+                const result = [];
+                if (!input || !input.files) return result;
+
+                for (const file of input.files) {
+                    const key = 'f' + (++seq);
+                    files.set(key, file);
+                    result.push({
+                        key,
+                        name: file.name,
+                        size: file.size,
+                        contentType: file.type || ''
+                    });
+                }
+                return result;
+            },
+            preview(key) {
+                const file = files.get(key);
+                if (!file || !file.type || !file.type.startsWith('image/')) return null;
+                const old = urls.get(key);
+                if (old) URL.revokeObjectURL(old);
+                const url = URL.createObjectURL(file);
+                urls.set(key, url);
+                return url;
+            },
+            keep(keys) {
+                const gardes = new Set(keys || []);
+                for (const key of [...files.keys()]) {
+                    if (!gardes.has(key)) remove(key);
+                }
+            },
+            remove,
+            clear() {
+                for (const key of [...files.keys()]) remove(key);
+            },
+            getFile(key) {
+                return files.get(key) || null;
+            }
+        };
+    })();
+
+    /**
+     * Upload DIRECT d'une publication (contourne SignalR)
+     */
+    window.uploadPublicationDirect = async (apiBase, token, formData, files) => {
+        try {
+            const formDataObj = new FormData();
+            
+            // Les noms doivent correspondre EXACTEMENT aux paramètres [FromForm] du contrôleur C#
+            formDataObj.append('Titre', formData.Titre);
+            formDataObj.append('Description', formData.Description);
+            
+            if (formData.DatePublication) formDataObj.append('DatePublication', formData.DatePublication);
+            if (formData.DateExpiration) formDataObj.append('DateExpiration', formData.DateExpiration);
+            
+            formDataObj.append('EnBrouillon', formData.EnBrouillon.toString());
+            formDataObj.append('CiblageJson', formData.CiblageJson); // Déjà une chaîne JSON grâce au Service C#
+
+            // 'fichiers' en minuscule pour matcher [FromForm] List<IFormFile>? fichiers
+            for (const ref of files) {
+                const file = window.pubFiles.getFile(ref.key);
+                if (!file) throw new Error(`Fichier introuvable : ${ref.name}`);
+                formDataObj.append('fichiers', file, ref.name || file.name);
+            }
+
+            const response = await fetch(apiBase + 'publications', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + token
+                    // Ne PAS mettre 'Content-Type': le navigateur le fait automatiquement avec la boundary
+                },
+                body: formDataObj
             });
-        };
 
-        /**
-         * ✅ Upload DIRECT d'une publication (contourne SignalR)
-         * Envoie les fichiers directement du navigateur vers l'API backend
-         */
-        window.uploadPublicationDirect = async (apiBase, token, formData, files) => {
-            try {
-                const formDataObj = new FormData();
-                formDataObj.append('Titre', formData.Titre);
-                formDataObj.append('Description', formData.Description);
-                if (formData.DatePublication) formDataObj.append('DatePublication', formData.DatePublication);
-                if (formData.DateExpiration) formDataObj.append('DateExpiration', formData.DateExpiration);
-                formDataObj.append('EnBrouillon', formData.EnBrouillon.toString());
-                formDataObj.append('CiblageJson', formData.CiblageJson);
-
-                // Ajoute les fichiers directement
-                for (const file of files) {
-                    formDataObj.append('fichiers', file, file.name);
-                }
-
-                const response = await fetch(apiBase + 'publications', {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': 'Bearer ' + token
-                    },
-                    body: formDataObj
-                });
-
-                if (!response.ok) {
-                    const error = await response.json().catch(() => ({ message: 'Erreur serveur' }));
-                    throw new Error(error.message || 'Erreur serveur');
-                }
-
-                return await response.json();
-            } catch (err) {
-                console.error('Upload error:', err);
-                throw err;
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({ message: 'Erreur serveur' }));
+                throw new Error(error.message || 'Erreur lors de la publication');
             }
-        };
 
-    
-        window.downloadFileDirect = async (apiBase, token, publicationId, pieceId, fileName) => {
-            try {
-                const url = `${apiBase}publications/${publicationId}/pieces-jointes/${pieceId}/telecharger`;
-                
-                const response = await fetch(url, {
-                    method: 'GET',
-                    headers: {
-                        'Authorization': 'Bearer ' + token
-                    }
-                });
+            return await response.json();
+        } catch (err) {
+            console.error('Upload error:', err);
+            throw err;
+        }
+    };
 
-                if (!response.ok) {
-                    if (response.status === 401) throw new Error('Session expirée. Veuillez vous reconnecter.');
-                    throw new Error('Erreur de téléchargement');
+    window.downloadFileDirect = async (apiBase, token, publicationId, pieceId, fileName) => {
+        try {
+            const url = `${apiBase}publications/${publicationId}/pieces-jointes/${pieceId}/telecharger`;
+            
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Authorization': 'Bearer ' + token
                 }
+            });
 
-                const blob = await response.blob();
-                const urlObject = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = urlObject;
-                a.download = fileName;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(urlObject);
-            } catch (err) {
-                console.error('Download error:', err);
-                throw err;
+            if (!response.ok) {
+                if (response.status === 401) throw new Error('Session expirée. Veuillez vous reconnecter.');
+                throw new Error('Erreur de téléchargement');
             }
-        };
-    </script>
+
+            const blob = await response.blob();
+            const urlObject = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = urlObject;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(urlObject);
+        } catch (err) {
+            console.error('Download error:', err);
+            throw err;
+        }
+    };
+</script>
     <script src="theme.js"></script>
 </body>
 

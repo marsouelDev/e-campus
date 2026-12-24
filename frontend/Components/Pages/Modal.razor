@@ -1,0 +1,24 @@
+@if (Show)
+{
+    <div class="modal-overlay">
+        <div class="modal-box @(Large ? "lg" : "")" role="dialog" aria-modal="true" aria-label="@Title">
+            <div class="modal-head">
+                <h2 class="modal-heading">@Title</h2>
+                <button type="button" class="row-icon modal-close" title="Fermer" aria-label="Fermer"
+                        disabled="@Busy" @onclick="OnClose">&times;</button>
+            </div>
+            <div class="modal-content-area">
+                @ChildContent
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Show { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public bool Large { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

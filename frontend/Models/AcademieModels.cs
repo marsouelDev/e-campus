@@ -123,3 +123,4 @@ public sealed record JournalEntry(
     int? EntiteId,
     string? Details,
     DateTime Date);
+    

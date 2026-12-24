@@ -75,6 +75,10 @@ public sealed class StructureService(ApiClient api)
     public async Task<List<Salle>> GetSallesAsync(bool actives = false) =>
         await api.GetAsync<List<Salle>>($"v1/salles?actives={actives}") ?? [];
 
+    // Salles où l'enseignant connecté a des créneaux (via affectations)
+    public async Task<List<Salle>> GetMesSallesAsync() =>
+        await api.GetAsync<List<Salle>>("v1/salles/mes-salles") ?? [];
+
     public Task<Salle?> CreateSalleAsync(SalleForm f) =>
         api.SendAsync<Salle>(HttpMethod.Post, "v1/salles", new
         {

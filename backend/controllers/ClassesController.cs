@@ -4,6 +4,7 @@ using Backend.Models.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace Backend.Controllers;
 
@@ -12,17 +13,13 @@ namespace Backend.Controllers;
 [Authorize]
 public class ClassesController(ApplicationDbContext db) : ControllerBase
 {
-    /// <summary>
-    /// Liste toutes les classes (actives par défaut).
-    /// Accessible à tous les authentifiés.
-    /// </summary>
+   
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ClasseResponse>>> GetAll([FromQuery] bool actives = true)
     {
         var query = db.Classes.AsNoTracking();
         if (actives) query = query.Where(c => c.IsActive);
 
-        // ✅ TRIER D'ABORD (sur l'entité), PUIS projeter vers le DTO
         var classes = await query
             .OrderBy(c => c.Code)  // ← Tri sur l'entité, traduisible en SQL
             .Select(c => new ClasseResponse(
@@ -48,6 +45,53 @@ public class ClassesController(ApplicationDbContext db) : ControllerBase
             .FirstOrDefaultAsync(c => c.Id == id);
 
         return c is null ? NotFound(new { message = "Classe introuvable." }) : Ok(c);
+    }
+
+    // GET api/classes/mes-classes : classes de l'enseignant connecté (via affectations)
+    [HttpGet("mes-classes")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Enseignant},{Roles.Responsable}")]
+    public async Task<ActionResult<IEnumerable<ClasseResponse>>> MesClasses()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userIdClaim is null || !int.TryParse(userIdClaim, out int userId))
+            return Unauthorized(new { message = "Utilisateur non identifié." });
+
+        var role = User.FindFirstValue(ClaimTypes.Role) ?? "";
+
+        // Admin et Responsable voient toutes les classes actives
+        if (role == Roles.Admin || role == Roles.Responsable)
+        {
+            var classes = await db.Classes.AsNoTracking()
+                .Where(c => c.IsActive)
+                .OrderBy(c => c.Code)
+                .Select(c => new ClasseResponse(
+                    c.Id, c.Code, c.Libelle, c.Niveau, c.Filiere, c.IsActive,
+                    c.Etudiants.Count(e => e.User.IsActive)))
+                .ToListAsync();
+            return Ok(classes);
+        }
+
+        // Enseignant : uniquement ses classes via les affectations actives
+        var enseignant = await db.TeacherProfiles.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.UserId == userId);
+        if (enseignant is null)
+            return Ok(Array.Empty<ClasseResponse>());
+
+        var classesIds = await db.Affectations.AsNoTracking()
+            .Where(a => a.EnseignantId == enseignant.UserId && a.IsActive)
+            .Select(a => a.Enseignement.ClasseId)
+            .Distinct()
+            .ToListAsync();
+
+        var mesClasses = await db.Classes.AsNoTracking()
+            .Where(c => classesIds.Contains(c.Id) && c.IsActive)
+            .OrderBy(c => c.Code)
+            .Select(c => new ClasseResponse(
+                c.Id, c.Code, c.Libelle, c.Niveau, c.Filiere, c.IsActive,
+                c.Etudiants.Count(e => e.User.IsActive)))
+            .ToListAsync();
+
+        return Ok(mesClasses);
     }
 
     [HttpPost]

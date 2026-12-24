@@ -1,5 +1,8 @@
+﻿@implements IAsyncDisposable
 @inject ClassService ClassApi
+@inject StructureService StructApi
 @inject IJSRuntime JS
+@inject AuthSession Session
 
 <div class="modal-backdrop fade show"></div>
 <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="p-modal-titre">
@@ -8,7 +11,7 @@
             <EditForm Model="Form" OnValidSubmit="SubmitAsync" class="pub-form">
                 <DataAnnotationsValidator />
 
-                @* ───────── En-tête ───────── *@
+                @*  En-tête  *@
                 <div class="modal-header pub-header">
                     <div class="pub-header-icon" aria-hidden="true">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -17,7 +20,7 @@
                             <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
                         </svg>
                     </div>
-                    <div class="flex-grow-1">
+                    <div class="grow">
                         <h5 id="p-modal-titre" class="modal-title fw-bold mb-0">
                             @(IsEdit ? "Modifier la publication" : "Nouvelle publication")
                         </h5>
@@ -29,7 +32,7 @@
                             @onclick="() => OnCancel.InvokeAsync()" disabled="@Busy"></button>
                 </div>
 
-                @* ───────── Corps ───────── *@
+                @*  Corps  *@
                 <div class="modal-body pub-body">
 
                     @* 1. Contenu *@
@@ -103,6 +106,26 @@
                                     }
                                 </select>
                             </div>
+
+                            <div class="col-md-6">
+                                <label for="p-salle" class="form-label">Salle</label>
+                                <select id="p-salle" class="form-select" @key="salleKey"
+                                        disabled="@(loadingSalles || SallesDisponibles.Count == 0)"
+                                        @onchange="OnSalleSelected">
+                                    <option value="">
+                                        @(loadingSalles ? "Chargement…"
+                                            : Salles.Count == 0 ? "Aucune salle disponible"
+                                            : SallesDisponibles.Count == 0 ? "Toutes les salles sont ajoutées"
+                                            : "Ajouter une salle…")
+                                    </option>
+                                    @foreach (var s in SallesDisponibles)
+                                    {
+                                        <option value="@s.Id">
+                                            @s.Code @(s.Capacite > 0 ? $"({s.Capacite} places)" : "") @(s.Type is not null ? $" · {s.Type}" : "")
+                                        </option>
+                                    }
+                                </select>
+                            </div>
                         </div>
 
                         @if (!loadingClasses && Classes.Count == 0)
@@ -119,7 +142,7 @@
                                     @foreach (var c in Form.Ciblages)
                                     {
                                         <span class="@ChipClass(c)">
-                                            <span class="pub-chip-type">@TypeCible.Label(c.Type)</span>
+                                            <span class="pub-chip-type">@TypeLabel(c.Type)</span>
                                             <span class="text-truncate">@c.Libelle</span>
                                             <button type="button" class="pub-chip-remove" aria-label="Retirer @c.Libelle"
                                                     @onclick="() => RemoveCible(c)">×</button>
@@ -130,7 +153,7 @@
                             else
                             {
                                 <div class="text-muted small text-center">
-                                    Choisissez au moins une classe ou un profil.
+                                    Choisissez au moins une classe, une salle ou un profil.
                                 </div>
                             }
                         </div>
@@ -168,8 +191,8 @@
                         </div>
 
                         <div class="pub-dropzone">
-                            <InputFile @key="inputKey" OnChange="HandleFilesSelected" multiple
-                                       accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="pub-dropzone-input" id="p-fichiers" />
+                            <input type="file" @key="inputKey" @onchange="HandleFilesSelected" multiple
+                                   accept="image/*,.pdf,.jpg,.jpeg,.png,.doc,.docx" class="pub-dropzone-input" id="p-fichiers" />
                             <div class="pub-dropzone-body">
                                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
@@ -181,7 +204,7 @@
                                 <div class="fw-semibold text-dark mt-2">
                                     Glissez vos fichiers ici ou <span class="text-primary">parcourez</span>
                                 </div>
-                                <div class="small">PDF, JPG, PNG, Word · 10 Mo max par fichier</div>
+                                <div class="small">Images, PDF, Word · plusieurs fichiers possibles · 10 Mo max par fichier</div>
                             </div>
                         </div>
 
@@ -197,7 +220,7 @@
                                 {
                                     <li class="pub-file">
                                         <div class="pub-file-thumb">
-                                            @if (previews.TryGetValue(f.Name, out var src))
+                                            @if (previews.TryGetValue(f.Key, out var src))
                                             {
                                                 <img src="@src" alt="" />
                                             }
@@ -219,7 +242,7 @@
                     </section>
                 </div>
 
-                @* ───────── Pied ───────── *@
+                @*  Pied  *@
                 <div class="modal-footer pub-footer">
                     @if (!string.IsNullOrWhiteSpace(Error))
                     {
@@ -258,298 +281,52 @@
 </div>
 
 <style>
-    .pub-modal {
-        border-radius: 16px;
-        overflow: hidden;
-    }
-
-    .pub-form {
-        display: flex;
-        flex-direction: column;
-        flex: 1 1 auto;
-        min-height: 0;
-    }
-
-    .pub-header {
-        gap: .85rem;
-        padding: 1.1rem 1.5rem;
-    }
-
-    .pub-header-icon {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 44px;
-        height: 44px;
-        border-radius: 12px;
-        background: #e7f0ff;
-        color: #0d6efd;
-    }
-
-    .pub-body {
-        min-height: 0;
-        overflow-y: auto;
-        padding: 1.25rem 1.5rem;
-        background: #f4f6f9;
-    }
-
-    .pub-card {
-        background: #fff;
-        border: 1px solid #e6e9ef;
-        border-radius: 12px;
-        padding: 1.15rem 1.25rem;
-    }
-
-    .pub-card+.pub-card {
-        margin-top: 1rem;
-    }
-
-    .pub-card-head {
-        display: flex;
-        align-items: center;
-        gap: .6rem;
-        margin-bottom: 1rem;
-    }
-
-    .pub-step {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        background: #0d6efd;
-        color: #fff;
-        font-size: .75rem;
-        font-weight: 700;
-    }
-
-    .pub-card-title {
-        margin: 0;
-        font-weight: 700;
-    }
-
-    .pub-count {
-        margin-left: auto;
-        padding: .15rem .6rem;
-        border-radius: 999px;
-        background: #f1f3f5;
-        color: #495057;
-        font-size: .75rem;
-        font-weight: 600;
-    }
-
-    .pub-modal .form-label {
-        font-size: .85rem;
-        font-weight: 600;
-        margin-bottom: .35rem;
-    }
-
-    .pub-modal .form-control,
-    .pub-modal .form-select {
-        border-radius: 8px;
-        padding-top: .5rem;
-        padding-bottom: .5rem;
-    }
-
-    .pub-modal .form-control.invalid {
-        border-color: #dc3545;
-    }
-
-    .pub-targets {
-        border: 1px dashed #ced4da;
-        border-radius: 10px;
-        padding: .75rem;
-        background: #fafbfc;
-    }
-
-    .pub-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: .4rem;
-        max-width: 100%;
-        padding: .3rem .4rem .3rem .7rem;
-        border-radius: 999px;
-        font-size: .82rem;
-        border: 1px solid transparent;
-    }
-
-    .pub-chip-classe {
-        background: #e7f0ff;
-        color: #0a4fb3;
-        border-color: #cfe0ff;
-    }
-
-    .pub-chip-profil {
-        background: #eee8ff;
-        color: #5a3bb0;
-        border-color: #ddd2ff;
-    }
-
-    .pub-chip-type {
-        font-size: .65rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        opacity: .7;
-    }
-
-    .pub-chip-remove,
-    .pub-file-remove {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        border: 0;
-        border-radius: 50%;
-        padding: 0;
-        cursor: pointer;
-    }
-
-    .pub-chip-remove {
-        width: 18px;
-        height: 18px;
-        background: rgba(0, 0, 0, .08);
-        color: inherit;
-    }
-
-    .pub-chip-remove:hover {
-        background: rgba(0, 0, 0, .18);
-    }
-
-    .pub-dropzone {
-        position: relative;
-        border: 2px dashed #b6c2d2;
-        border-radius: 12px;
-        background: #f8fafc;
-        transition: border-color .15s ease, background .15s ease;
-    }
-
-    .pub-dropzone:hover,
-    .pub-dropzone:focus-within {
-        border-color: #0d6efd;
-        background: #f0f6ff;
-    }
-
-    .pub-dropzone-input {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        cursor: pointer;
-        z-index: 2;
-    }
-
-    .pub-dropzone-body {
-        text-align: center;
-        padding: 1.25rem 1rem;
-        color: #6c757d;
-    }
-
-    .pub-files {
-        list-style: none;
-        padding: 0;
-        margin: .75rem 0 0;
-        display: grid;
-        gap: .5rem;
-    }
-
-    .pub-file {
-        display: flex;
-        align-items: center;
-        gap: .75rem;
-        padding: .5rem .75rem .5rem .5rem;
-        border: 1px solid #e6e9ef;
-        border-radius: 10px;
-    }
-
-    .pub-file-thumb {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 48px;
-        height: 48px;
-        border-radius: 8px;
-        background: #f1f3f5;
-        overflow: hidden;
-    }
-
-    .pub-file-thumb img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
-
-    .pub-file-ext {
-        font-size: .65rem;
-        font-weight: 700;
-        padding: .2rem .35rem;
-        border-radius: 4px;
-        color: #fff;
-        background: #6c757d;
-    }
-
-    .pub-ext-pdf {
-        background: #dc3545;
-    }
-
-    .pub-ext-doc {
-        background: #0d6efd;
-    }
-
-    .pub-ext-img {
-        background: #198754;
-    }
-
-    .pub-file-info {
-        flex: 1;
-        min-width: 0;
-    }
-
-    .pub-file-size {
-        font-size: .75rem;
-    }
-
-    .pub-file-remove {
-        width: 28px;
-        height: 28px;
-        background: transparent;
-        color: #6c757d;
-        font-size: 18px;
-    }
-
-    .pub-file-remove:hover {
-        background: #fdecee;
-        color: #dc3545;
-    }
-
-    .pub-footer {
-        gap: .5rem;
-        padding: .85rem 1.25rem;
-        background: #fff;
-    }
-
-    .pub-footer>* {
-        margin: 0;
-    }
-
+    .pub-modal { border-radius: 16px; overflow: hidden; }
+    .pub-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .pub-header { gap: .85rem; padding: 1.1rem 1.5rem; }
+    .pub-header-icon { display: flex; align-items: center; justify-content: center; flex: 0 0 44px; height: 44px; border-radius: 12px; background: #e7f0ff; color: #0d6efd; }
+    .pub-body { min-height: 0; overflow-y: auto; padding: 1.25rem 1.5rem; background: #f4f6f9; }
+    .pub-card { background: #fff; border: 1px solid #e6e9ef; border-radius: 12px; padding: 1.15rem 1.25rem; }
+    .pub-card+.pub-card { margin-top: 1rem; }
+    .pub-card-head { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; }
+    .pub-step { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #0d6efd; color: #fff; font-size: .75rem; font-weight: 700; }
+    .pub-card-title { margin: 0; font-weight: 700; }
+    .pub-count { margin-left: auto; padding: .15rem .6rem; border-radius: 999px; background: #f1f3f5; color: #495057; font-size: .75rem; font-weight: 600; }
+    .pub-modal .form-label { font-size: .85rem; font-weight: 600; margin-bottom: .35rem; }
+    .pub-modal .form-control, .pub-modal .form-select { border-radius: 8px; padding-top: .5rem; padding-bottom: .5rem; }
+    .pub-modal .form-control.invalid { border-color: #dc3545; }
+    .pub-targets { border: 1px dashed #ced4da; border-radius: 10px; padding: .75rem; background: #fafbfc; }
+    .pub-chip { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; padding: .3rem .4rem .3rem .7rem; border-radius: 999px; font-size: .82rem; border: 1px solid transparent; }
+    .pub-chip-classe { background: #e7f0ff; color: #0a4fb3; border-color: #cfe0ff; }
+    .pub-chip-profil { background: #eee8ff; color: #5a3bb0; border-color: #ddd2ff; }
+    .pub-chip-salle { background: #e7f7ee; color: #1e7a46; border-color: #c3e6cb; }
+    .pub-chip-type { font-size: .65rem; font-weight: 700; text-transform: uppercase; opacity: .7; }
+    .pub-chip-remove, .pub-file-remove { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border: 0; border-radius: 50%; padding: 0; cursor: pointer; }
+    .pub-chip-remove { width: 18px; height: 18px; background: rgba(0, 0, 0, .08); color: inherit; }
+    .pub-chip-remove:hover { background: rgba(0, 0, 0, .18); }
+    .pub-dropzone { position: relative; border: 2px dashed #b6c2d2; border-radius: 12px; background: #f8fafc; transition: border-color .15s ease, background .15s ease; }
+    .pub-dropzone:hover, .pub-dropzone:focus-within { border-color: #0d6efd; background: #f0f6ff; }
+    .pub-dropzone-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 2; }
+    .pub-dropzone-body { text-align: center; padding: 1.25rem 1rem; color: #6c757d; }
+    .pub-files { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .5rem; }
+    .pub-file { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem .5rem .5rem; border: 1px solid #e6e9ef; border-radius: 10px; }
+    .pub-file-thumb { display: flex; align-items: center; justify-content: center; flex: 0 0 48px; height: 48px; border-radius: 8px; background: #f1f3f5; overflow: hidden; }
+    .pub-file-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .pub-file-ext { font-size: .65rem; font-weight: 700; padding: .2rem .35rem; border-radius: 4px; color: #fff; background: #6c757d; }
+    .pub-ext-pdf { background: #dc3545; }
+    .pub-ext-doc { background: #0d6efd; }
+    .pub-ext-img { background: #198754; }
+    .pub-file-info { flex: 1; min-width: 0; }
+    .pub-file-size { font-size: .75rem; }
+    .pub-file-remove { width: 28px; height: 28px; background: transparent; color: #6c757d; font-size: 18px; }
+    .pub-file-remove:hover { background: #fdecee; color: #dc3545; }
+    .pub-footer { gap: .5rem; padding: .85rem 1.25rem; background: #fff; }
+    .pub-footer>* { margin: 0; }
     @@media (max-width: 575.98px) {
-        .pub-modal {
-            border-radius: 0;
-        }
-
-        .pub-header,
-        .pub-body {
-            padding: 1rem;
-        }
-
-        .pub-footer .form-switch {
-            width: 100%;
-        }
-
-        .pub-footer .btn {
-            flex: 1;
-        }
+        .pub-modal { border-radius: 0; }
+        .pub-header, .pub-body { padding: 1rem; }
+        .pub-footer .form-switch { width: 100%; }
+        .pub-footer .btn { flex: 1; }
     }
 </style>
 
@@ -563,22 +340,25 @@
 
     private const int MaxFichiers = 10;
     private const long MaxTaille = 10 * 1024 * 1024;
-    private const int MaxPreviews = 3;
+    private const int MaxPreviews = 10;
     private static readonly string[] ExtensionsAutorisees = [".pdf", ".jpg", ".jpeg", ".png", ".doc", ".docx"];
 
     private List<ClasseResponse> Classes = [];
+    private List<Salle> Salles = [];
     private bool loadingClasses = true;
+    private bool loadingSalles = true;
 
     private int classeKey;
     private int profilKey;
+    private int salleKey;
     private int inputKey;
     private string? fileError;
     private readonly Dictionary<string, string> previews = new();
 
-    private static readonly string[] ProfilsDisponibles =
-    [
-        Roles.Etudiant, Roles.Enseignant, Roles.Responsable, Roles.Parent
-    ];
+    // ✅ RÈGLE 2 : L'enseignant ne voit que "Etudiant" dans les profils. Les Admin/Responsable voient tout.
+    private List<string> ProfilsDisponibles => Session.User?.Role == Roles.Enseignant
+        ? new List<string> { Roles.Etudiant }
+        : new List<string> { Roles.Etudiant, Roles.Enseignant, Roles.Responsable, Roles.Parent };
 
     private List<ClasseResponse> ClassesDisponibles =>
         Classes.Where(c => !Form.Ciblages.Any(x => x.Type == TypeCible.Classe && x.CibleId == c.Id.ToString())).ToList();
@@ -586,16 +366,31 @@
     private List<string> ProfilsRestants =>
         ProfilsDisponibles.Where(p => !Form.Ciblages.Any(x => x.Type == TypeCible.Profil && x.CibleId == p)).ToList();
 
+    private List<Salle> SallesDisponibles =>
+        Salles.Where(s => !Form.Ciblages.Any(x => x.Type == TypeCible.Salle && x.CibleId == s.Id.ToString())).ToList();
+
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            Classes = await ClassApi.GetAllAsync(actives: true);
+            // ✅ RÈGLE 1 : L'enseignant ne charge que SES classes et SES salles
+            if (Session.User?.Role == Roles.Enseignant)
+            {
+                Classes = await ClassApi.GetMesClassesAsync();
+                Salles = await StructApi.GetMesSallesAsync();
+            }
+            else
+            {
+                // Admin et Responsable voient toutes les classes et salles
+                Classes = await ClassApi.GetAllAsync(actives: true);
+                Salles = await StructApi.GetSallesAsync(actives: true);
+            }
         }
         catch { }
         finally
         {
             loadingClasses = false;
+            loadingSalles = false;
         }
     }
 
@@ -609,6 +404,18 @@
                 AddCible(TypeCible.Classe, id, $"{c.Code} — {c.Libelle}");
         }
         classeKey++;
+    }
+
+    private void OnSalleSelected(ChangeEventArgs e)
+    {
+        var id = e.Value?.ToString();
+        if (!string.IsNullOrEmpty(id))
+        {
+            var s = Salles.FirstOrDefault(x => x.Id.ToString() == id);
+            if (s is not null)
+                AddCible(TypeCible.Salle, id, $"{s.Code} — {s.Type ?? "Salle"}");
+        }
+        salleKey++;
     }
 
     private void OnProfilSelected(ChangeEventArgs e)
@@ -627,70 +434,96 @@
 
     private void RemoveCible(CiblageDto cible) => Form.Ciblages.Remove(cible);
 
-    private static string ChipClass(CiblageDto c) =>
-        c.Type == TypeCible.Classe ? "pub-chip pub-chip-classe" : "pub-chip pub-chip-profil";
+    private static string ChipClass(CiblageDto c) => c.Type switch
+    {
+        TypeCible.Classe => "pub-chip pub-chip-classe",
+        TypeCible.Salle => "pub-chip pub-chip-salle",
+        _ => "pub-chip pub-chip-profil"
+    };
 
-    /// <summary>
-    /// ✅ Sélection de fichiers via JS (lecture directe en ArrayBuffer)
-    /// </summary>
-    private async Task HandleFilesSelected(InputFileChangeEventArgs e)
+    private static string TypeLabel(string t) => t switch
+    {
+        TypeCible.Classe => "Classe",
+        TypeCible.Salle => "Salle",
+        TypeCible.Enseignement => "Enseignement",
+        TypeCible.Matiere => "Matière",
+        TypeCible.Profil => "Profil",
+        _ => t
+    };
+
+    private async Task HandleFilesSelected(ChangeEventArgs _)
     {
         fileError = null;
-        var rejetes = new List<string>();
-
-        foreach (var f in e.GetMultipleFiles(50))
+        try
         {
-            var ext = Path.GetExtension(f.Name).ToLowerInvariant();
+            var picked = await JS.InvokeAsync<List<FichierJointForm>>("pubFiles.pick", "p-fichiers") ?? [];
+            var rejetes = new List<string>();
 
-            if (!ExtensionsAutorisees.Contains(ext))
+            foreach (var f in picked)
             {
-                rejetes.Add($"« {f.Name} » : format non autorisé");
-                continue;
-            }
-            if (f.Size > MaxTaille)
-            {
-                rejetes.Add($"« {f.Name} » : dépasse 10 Mo");
-                continue;
-            }
-            if (Form.Fichiers.Any(x => x.Name == f.Name && x.Size == f.Size))
-                continue;
-            if (Form.Fichiers.Count >= MaxFichiers)
-            {
-                rejetes.Add($"Maximum de {MaxFichiers} fichiers atteint");
-                break;
-            }
+                var ext = Path.GetExtension(f.Name).ToLowerInvariant();
 
-            Form.Fichiers.Add(f);
-
-            // ✅ Preview via JS (rapide, pas de SignalR)
-            if (f.ContentType.StartsWith("image/") && previews.Count < MaxPreviews)
-            {
-                try
+                if (!ExtensionsAutorisees.Contains(ext))
                 {
-                    var src = await JS.InvokeAsync<string>("readFileAsBase64", f, 512 * 1024);
-                    previews[f.Name] = src;
+                    rejetes.Add($"« {f.Name} » : format non autorisé");
+                    continue;
                 }
-                catch { }
+                if (f.Size > MaxTaille)
+                {
+                    rejetes.Add($"« {f.Name} » : dépasse 10 Mo");
+                    continue;
+                }
+                if (Form.Fichiers.Any(x => x.Name == f.Name && x.Size == f.Size))
+                    continue;
+                if (Form.Fichiers.Count >= MaxFichiers)
+                {
+                    rejetes.Add($"Maximum de {MaxFichiers} fichiers atteint");
+                    break;
+                }
+
+                Form.Fichiers.Add(f);
+
+                if (IsImage(f) && previews.Count < MaxPreviews && !previews.ContainsKey(f.Key))
+                {
+                    try
+                    {
+                        var src = await JS.InvokeAsync<string?>("pubFiles.preview", f.Key);
+                        if (!string.IsNullOrWhiteSpace(src))
+                            previews[f.Key] = src;
+                    }
+                    catch { /* pas bloquant: la liste reste utilisable sans miniature */ }
+                }
             }
+
+            if (rejetes.Count > 0)
+                fileError = string.Join(" · ", rejetes.Distinct());
         }
-
-        if (rejetes.Count > 0)
-            fileError = string.Join(" · ", rejetes.Distinct());
-
-        inputKey++;
+        catch
+        {
+            fileError = "Impossible de lire les fichiers sélectionnés.";
+        }
+        finally
+        {
+            inputKey++;
+        }
     }
 
-    private void RemoveFile(IBrowserFile file)
+    private async Task RemoveFile(FichierJointForm file)
     {
         Form.Fichiers.Remove(file);
-        previews.Remove(file.Name);
+        previews.Remove(file.Key);
         fileError = null;
+        try { await JS.InvokeVoidAsync("pubFiles.remove", file.Key); } catch { }
     }
 
-    private static string Extension(IBrowserFile f) =>
+    private static string Extension(FichierJointForm f) =>
         Path.GetExtension(f.Name).TrimStart('.').ToUpperInvariant();
 
-    private static string ExtClass(IBrowserFile f) => Extension(f) switch
+    private static bool IsImage(FichierJointForm f) =>
+        f.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+        || Extension(f) is "JPG" or "JPEG" or "PNG";
+
+    private static string ExtClass(FichierJointForm f) => Extension(f) switch
     {
         "PDF" => "pub-ext-pdf",
         "DOC" or "DOCX" => "pub-ext-doc",
@@ -709,9 +542,14 @@
     {
         if (Form.Ciblages.Count == 0)
         {
-            Error = "Au moins un ciblage (classe ou profil) est requis.";
+            Error = "Au moins un ciblage (classe, salle ou profil) est requis.";
             return Task.CompletedTask;
         }
         return OnSave.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("pubFiles.clear"); } catch { }
     }
 }
